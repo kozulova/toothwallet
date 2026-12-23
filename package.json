@@ -9,7 +9,7 @@
     "node": ">=24.15.0"
   },
   "scripts": {
-    "dev": "pnpm build:server && concurrently --kill-others-on-fail --names build,api,web --prefix-colors gray,cyan,green \"pnpm build:server --watch --preserveWatchOutput\" \"pnpm --filter @toothwallet/api dev\" \"pnpm --filter @toothwallet/web dev\"",
+    "dev": "pnpm build:server && concurrently --kill-others-on-fail --names build,db,api,web --prefix-colors gray,yellow,cyan,green \"pnpm build:server --watch --preserveWatchOutput\" \"node packages/database/dist/cli/indexes.js --wait\" \"pnpm --filter @toothwallet/api dev\" \"pnpm --filter @toothwallet/web dev\"",
     "build": "pnpm build:server && pnpm --filter @toothwallet/web build",
     "build:server": "tsc --build",
     "typecheck": "pnpm build:server && tsc -p tsconfig.tests.json && pnpm --filter @toothwallet/web typecheck",
@@ -23,6 +23,8 @@
     "db:seed": "pnpm build:server && node packages/database/dist/cli/seed.js",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs --follow mongodb",
+    "backup": "pnpm build:server && node apps/api/dist/cli/backup.js",
+    "restore": "pnpm build:server && node apps/api/dist/cli/restore.js",
     "files:clean": "pnpm build:server && node apps/api/dist/cli/clean-files.js",
     "api:start": "pnpm --filter @toothwallet/api start",
     "mcp:start": "node apps/mcp/dist/main.js",

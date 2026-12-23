@@ -1,6 +1,7 @@
 import type { DatabaseProbe, Repositories, UnitOfWork } from '@toothwallet/application';
 import { type Connection, type Model, Mongoose, Types } from 'mongoose';
 
+import { readRecords, type RecordLines, replaceRecords } from './backup.js';
 import { createModels, type Models } from './models.js';
 import { createRepositories } from './repositories/index.js';
 
@@ -53,6 +54,21 @@ export class Database implements DatabaseProbe, UnitOfWork {
     });
   }
 
+  /** For commands: explains to a person what to do. */
+  async openOrExplain(): Promise<void> {
+    await this.open().catch((error: unknown) => {
+      throw new Error('MongoDB is not reachable. Start it with "pnpm db:up".', { cause: error });
+    });
+  }
+
+  /** Returns whether it is connected now. */
+  async tryOpen(): Promise<boolean> {
+    return this.open().then(
+      () => true,
+      () => false,
+    );
+  }
+
   /** Connects in the background and retries until it works. */
   connect(): void {
     if (this.closed || this.attempt) return;
@@ -98,11 +114,37 @@ export class Database implements DatabaseProbe, UnitOfWork {
     }
   }
 
+  async isEmpty(): Promise<boolean> {
+    for (const model of this.allModels()) {
+      if (await model.exists({})) return false;
+    }
+    return true;
+  }
+
+  /** All records of all owners, for a backup. */
+  readRecords(): Promise<RecordLines> {
+    return readRecords(this.connection, this.collectionNames());
+  }
+
+  /** Deletes all records and saves the given ones instead. Used only by the restore command. */
+  async replaceRecords(records: RecordLines): Promise<void> {
+    const names = this.collectionNames();
+    const unknown = Object.keys(records).find((name) => !names.includes(name));
+    if (unknown) throw new Error(`The backup contains an unknown kind of record: ${unknown}`);
+
+    await this.syncIndexes();
+    await replaceRecords(this.connection, names, records);
+  }
+
   async close(): Promise<void> {
     this.closed = true;
     clearTimeout(this.retryTimer);
     await this.attempt;
     await this.connection.close();
+  }
+
+  private collectionNames(): string[] {
+    return this.allModels().map((model) => model.collection.collectionName);
   }
 
   private allModels(): Model<{ ownerId: Types.ObjectId }>[] {

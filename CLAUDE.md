@@ -19,6 +19,7 @@ The foundation, the data layer, the REST API, the web app, file storage, the PDF
 | MCP tools | `docs/MCP_SPEC.md`, `docs/VOICE_AGENT_FLOW.md`, `docs/TOOTHWALLET_AGENT_INSTRUCTIONS.md` |
 | Screens and navigation | `docs/UI_UX_SPEC.md`, `docs/USER_FLOWS.md` |
 | Components and styling | `docs/DESIGN_SYSTEM.md` |
+| Running, CI, hosting | `docs/DEPLOYMENT.md` |
 | Known limits and debt | `docs/QUALITY_REPORT.md` |
 | Changing a decision | `docs/DECISIONS/` |
 
@@ -114,15 +115,16 @@ packages/domain  packages/shared  packages/application  packages/database  packa
 | `pnpm db:up` / `pnpm db:down` | Start or stop MongoDB. Starting also initializes the replica set and indexes |
 | `pnpm db:indexes` | Create or update indexes after changing a schema |
 | `pnpm db:seed` | Add sample data to an empty database. `--reset` deletes all records first |
-| `pnpm dev` | Run the API and web app with reload |
+| `pnpm dev` | Run the API and web app with reload. Waits for MongoDB and creates the indexes |
 | `pnpm build` | Build everything, including the MCP server |
 | `pnpm lint` / `pnpm lint:fix` | ESLint, including dependency rules, and Prettier |
 | `pnpm typecheck` | Type check, including tests |
 | `pnpm test` | Unit, integration and MCP tests |
 | `pnpm check` | All checks and the build |
+| `pnpm backup` / `pnpm restore <folder>` | Save or bring back all records and files. `--replace` overwrites existing records |
 | `pnpm files:clean` | Count uploaded files that no record uses. `--delete` deletes them |
 | `pnpm mcp:inspect` | Try the MCP server in MCP Inspector |
 
 `pnpm test:e2e` is added in a later phase.
 
-Before finishing a task, run `pnpm check`.
+Before finishing a task, run `pnpm check`. GitHub Actions runs only `pnpm lint`, so types, tests and builds are checked nowhere else.

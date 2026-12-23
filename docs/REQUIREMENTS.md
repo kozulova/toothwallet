@@ -132,11 +132,11 @@ Each requirement has an ID used in the [roadmap](ROADMAP.md) and in test names. 
 | ID | Requirement | How it is checked |
 |---|---|---|
 | NFR-1 | Clean architecture: `domain` and `application` import no NestJS, Mongoose or MCP code | Lint rule in CI |
-| NFR-2 | Type safety: TypeScript `strict`, no unexplained `any` | Type check and lint in CI |
+| NFR-2 | Type safety: TypeScript `strict`, no unexplained `any` | Lint in CI, type check in `pnpm check` |
 | NFR-3 | All external input is validated with shared Zod schemas | API and MCP tests |
 | NFR-4 | Errors have one format and stable codes in REST and MCP | Contract tests |
 | NFR-5 | Structured JSON logs with a request ID, without notes, amounts, names or file names | Logger test and review |
-| NFR-6 | Automated tests at unit, integration and end-to-end level | CI |
+| NFR-6 | Automated tests at unit, integration and end-to-end level | `pnpm check` |
 | NFR-7 | Usable from 360 px width upwards | Playwright at 360 and 1280 px |
 | NFR-8 | WCAG 2.2 AA for forms, contrast and keyboard use, including the tooth chart | Automated axe checks plus a manual keyboard pass |
 | NFR-9 | List and dashboard endpoints respond in under 300 ms with 1,000 visits and 3,000 expenses locally | Seed script and timing check |

@@ -4,7 +4,16 @@
 
 Toothwallet is a personal dental history and expense tracking application. It keeps visits, treatments, costs and documents in one place, and lets personal AI agents work with them through a local MCP server.
 
-**Status:** the web app and REST API work: visits, expenses, clinics, tooth history, files, dashboard, settings, and export as PDF or JSON. AI agents can use it through the MCP server. Installation as a PWA is not built yet. See the [roadmap](docs/ROADMAP.md), and the [quality report](docs/QUALITY_REPORT.md) for what was tested and what is missing. This is a learning project, not a production-ready medical records platform.
+This is a learning project, not a production-ready medical records platform.
+
+| Status                     |                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Implemented and tested** | Visits, expenses, clinics, teeth, files, overview, settings, export as PDF or JSON, MCP server, backup and restore |
+| **Requires configuration** | Connecting an AI application, see [MCP server](#mcp-server).                                                       |
+| **Not tested**             | Any real AI application, Safari, Firefox, the lint workflow on GitHub                                              |
+| **Not implemented**        | Login, hosting, installation as an app (PWA)                                                                       |
+
+More: [quality report](docs/QUALITY_REPORT.md), [roadmap](docs/ROADMAP.md), [deployment](docs/DEPLOYMENT.md).
 
 ## Requirements
 
@@ -24,10 +33,10 @@ npm install --global pnpm@12
 # 3. Dependencies
 pnpm install
 
-# 4. MongoDB. Waits until the database is ready:
-pnpm db:up
+# 4. MongoDB. Start Docker Desktop first:
+docker compose up -d
 
-# 5. API and web app
+# 5. API and web app. Waits for MongoDB and creates the indexes:
 pnpm dev
 ```
 
@@ -64,19 +73,55 @@ Stop the apps with Ctrl+C and the database with `pnpm db:down`. Your data stays 
 
 ### Configuration
 
-The defaults work without any configuration. To change something, copy the example file and edit it:
+No variable is required: the defaults work. To change something, copy the example file and edit it:
 
 ```bash
 cp .env.example .env
 ```
 
+| Variable                           | Default                                                | Meaning                                                   |
+| ---------------------------------- | ------------------------------------------------------ | --------------------------------------------------------- |
+| `MONGODB_URI`                      | `mongodb://127.0.0.1:27017/toothwallet?replicaSet=rs0` | The database                                              |
+| `LOCAL_OWNER_ID`                   | `000000000000000000000001`                             | Owner of every record. Changing it hides existing records |
+| `LOG_LEVEL`                        | `info`                                                 | How much is logged                                        |
+| `API_HOST`, `API_PORT`             | `127.0.0.1`, `3000`                                    | Address of the API. Only this computer is allowed         |
+| `ATTACHMENTS_DIR`                  | `data/attachments`                                     | Folder for uploaded files                                 |
+| `ALLOWED_HOSTS`, `ALLOWED_ORIGINS` | The local addresses                                    | Who may call the API                                      |
+| `MCP_CONFIRMATION`                 | `toothwallet`                                          | Who asks before an AI agent's record is saved             |
+
 Variables are validated at startup. If one is invalid, the process stops and names it.
 
-### Files and backup
+### Database
 
-Uploaded files are kept in `data/attachments`, a private folder that only your user account can read and that Git ignores. File names there are random; the real names are in MongoDB. The files are not encrypted.
+`docker-compose.yml` runs one MongoDB server as the replica set `rs0`, which transactions need. It sets itself up on the first start.
 
-Files and records belong together, so a backup needs **both** the MongoDB data and this folder.
+| To                                        | Run                                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| Stop it and keep the data                 | `pnpm db:down`                                                                     |
+| Replace all records with sample data      | `pnpm db:seed --reset`                                                             |
+| Delete the whole database and start empty | `docker compose down --volumes`, then `docker compose up -d` and `pnpm db:indexes` |
+| Look inside                               | `docker compose exec mongodb mongosh toothwallet`                                  |
+
+The second and third **delete your records**. Make a backup first. Uploaded files stay on disk until you run `pnpm files:clean --delete`.
+
+### Backup and restore
+
+```bash
+pnpm backup                       # into data/backups
+pnpm backup /Volumes/MyDisk       # into another folder, for example an external disk
+```
+
+Each backup is a new folder with all records and uploaded files, such as `toothwallet-2026-12-23-181500`. MongoDB must be running. **A backup is not encrypted**, and one on the same disk does not help if the disk fails.
+
+```bash
+pnpm restore data/backups/toothwallet-2026-12-23-181500
+```
+
+This works with an empty database. If there are records already, it stops. With `--replace` it saves them to `data/backups` and then **replaces all of them**. If the backup is incomplete, nothing changes. Restore with the same version of Toothwallet that made the backup.
+
+### Uploaded files
+
+Files are kept in `data/attachments`, a private folder that only your user account can read and that Git ignores. File names there are random; the real names are in MongoDB. The files are not encrypted.
 
 If an upload is interrupted, a file without a record can remain. `pnpm files:clean` counts such files and `pnpm files:clean --delete` deletes them. Check first that `.env` points to the right database, because files of another database count as unused.
 
@@ -169,6 +214,8 @@ With `agent`, your application's own approval is the only safeguard outside the 
 | `pnpm db:up` / `pnpm db:down` / `pnpm db:logs` | Start, stop or follow MongoDB                    |
 | `pnpm db:indexes`                              | Create or update database indexes                |
 | `pnpm db:seed`                                 | Add sample data to an empty database             |
+| `pnpm backup [folder]`                         | Save all records and files                       |
+| `pnpm restore <folder>`                        | Bring a backup back                              |
 | `pnpm files:clean`                             | Find uploaded files without a record             |
 | `pnpm api:start`                               | Run the built API                                |
 | `pnpm mcp:start` / `pnpm mcp:inspect`          | Run or inspect the MCP server                    |
@@ -196,18 +243,23 @@ Business logic lives in `packages`, never in `apps`. Lint rules enforce which pa
 
 ## Security
 
-There is no login. The API and database listen on this computer only, and the API rejects requests from other websites. Do not deploy Toothwallet to a public server in its current form.
+There is no login. The API and database listen on this computer only, and the API rejects requests from other websites. Do not deploy Toothwallet to a public server in its current form. [DEPLOYMENT.md](docs/DEPLOYMENT.md) lists what must be built first.
 
 ## Troubleshooting
 
-| Problem                                | Solution                                                                                                                                                    |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Toothwallet can't reach its database" | Run `pnpm db:up`. The API reconnects by itself within a few seconds                                                                                         |
-| `pnpm db:up` cannot connect to Docker  | Start Docker Desktop                                                                                                                                        |
-| "MongoDB is not reachable"             | Run `pnpm db:up`                                                                                                                                            |
-| An agent says it cannot save           | Read [Confirming](#confirming)                                                                                                                              |
-| An agent uses the wrong date           | Tell it the date, or ask it to check with `get_status`                                                                                                      |
-| Port 27017 is in use                   | Another MongoDB is running. Stop it, then run `pnpm db:up` again                                                                                            |
-| Port 3000 is in use (`EADDRINUSE`)     | Stop the other program. To use another port, change `API_PORT`, `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` in `.env`, and the proxy in `apps/web/vite.config.ts` |
-| Port 5173 is in use                    | Stop the other program. The port is fixed because the API only accepts known addresses                                                                      |
-| `Unsupported engine`                   | Run `nvm use`                                                                                                                                               |
+| Problem                                         | Solution                                                                                                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Toothwallet can't reach its database"          | Run `pnpm db:up`. The API reconnects by itself within a few seconds                                                                                         |
+| `pnpm db:up` cannot connect to Docker           | Start Docker Desktop                                                                                                                                        |
+| "MongoDB is not reachable"                      | Run `pnpm db:up`                                                                                                                                            |
+| An agent says it cannot save                    | Read [Confirming](#confirming)                                                                                                                              |
+| An agent uses the wrong date                    | Tell it the date, or ask it to check with `get_status`                                                                                                      |
+| `docker compose up -d` cannot connect to Docker | Start Docker Desktop and wait until it says it is running                                                                                                   |
+| `pnpm dev` says "Waiting for MongoDB"           | Run `docker compose up -d` in another terminal. If it stays, look at `docker compose ps` and `pnpm db:logs`                                                 |
+| MongoDB is "unhealthy", or "not primary"        | Wait 30 seconds after the first start. If it stays, make a backup if you can, then recreate the database as described under [Database](#database)           |
+| "not a complete Toothwallet backup"             | Name the folder that contains `backup.json`, not the one above it                                                                                           |
+| `ERR_PNPM_OUTDATED_LOCKFILE` on GitHub          | Run `pnpm install` and commit `pnpm-lock.yaml`                                                                                                              |
+| Port 27017 is in use                            | Another MongoDB is running. Stop it, then run `pnpm db:up` again                                                                                            |
+| Port 3000 is in use (`EADDRINUSE`)              | Stop the other program. To use another port, change `API_PORT`, `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` in `.env`, and the proxy in `apps/web/vite.config.ts` |
+| Port 5173 is in use                             | Stop the other program. The port is fixed because the API only accepts known addresses                                                                      |
+| `Unsupported engine`                            | Run `nvm use`                                                                                                                                               |

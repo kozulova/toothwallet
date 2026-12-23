@@ -44,6 +44,7 @@ toothwallet/
 │   ├── database/            MongoDB connection, Mongoose schemas, repositories
 │   └── config/              Environment loading and validation
 ├── docs/
+├── .github/                 Lint workflow
 ├── docker-compose.yml       MongoDB as a single-node replica set
 ├── CLAUDE.md
 └── package.json
@@ -278,7 +279,7 @@ There is no authentication, so reachability is the control. A web page in the sa
 | MCP over STDIO only | Network access to the MCP server |
 | File content checks and generated paths | Disguised files and path traversal |
 
-The API must not be deployed to a public host in this form.
+The API must not be deployed to a public host in this form. [DEPLOYMENT.md](DEPLOYMENT.md) lists what is missing.
 
 ## 11. Testing
 
@@ -342,14 +343,29 @@ All packages use ESM.
 
 Configuration is validated with Zod at startup, and an invalid value stops the process with a clear message. Both processes load `.env` from the repository root, whatever directory they are started from, so the MCP server needs no variables in the host's configuration. Variables that are already set take precedence.
 
-## 14. Risks
+## 14. Operations
+
+**Startup.** `pnpm dev` starts the API, the web app and a task that waits for MongoDB and creates the indexes. The API and MCP server do not create indexes themselves, so that a second process never changes the database unexpectedly.
+
+**Backup.** `apps/api/src/backup` writes a folder with `backup.json`, one text file per collection and the uploaded files.
+
+- All collections are read in one snapshot transaction, so records that belong together match.
+- Records are MongoDB Extended JSON, which keeps `Decimal128`, dates and IDs exactly. `mongodump` would do the same for records, but not for files, and would need its own installation when MongoDB is not in Docker.
+- `backup.json` is written last. Without it, a backup is incomplete and is refused.
+- Restoring checks the backup first, then replaces the records in one transaction. If it fails, the old records stay.
+
+**CI.** `.github/workflows/lint.yml` runs `pnpm lint`. Everything else is checked locally with `pnpm check`. See [DEPLOYMENT.md](DEPLOYMENT.md#3-ci).
+
+**Hosting.** Not implemented. The intended form keeps the modular monolith: static web app, one API process, MongoDB Atlas, and object storage behind the existing `FileStorage` port. The MCP server stays local.
+
+## 15. Risks
 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | The server cannot prove a human confirmed an AI write | An over-eager agent could save by itself | The server asks the user through the app and refuses if the app cannot; immutable preview; no AI edits or deletes. See ADR 0004 |
 | MCP hosts send dental data to their AI provider | Privacy | Clear warning in the setup guide; tools return only what was asked; no file contents |
 | FDI and US Universal numbers overlap (14 is a different tooth in each) | Wrong tooth recorded | Always show the tooth name (TTH-4) |
-| Data exists only on one computer | Permanent loss | Documented backup of the database **and** the attachments folder; restore is tested in phase 7 |
+| Data exists only on one computer | Permanent loss | `pnpm backup` saves the database **and** the files; restoring is tested. Making backups remains up to the user |
 | Stored notes could contain text aimed at an AI agent | Agent misled | Notes are marked as user data in tool output; writes still need confirmation |
 | Recent major versions (NestJS 12, MCP SDK 2, TypeScript) | Setup time | Phase 0 and 1 prove the whole chain before features are built |
 | PDF fonts miss some scripts | Unreadable names | Bundle Noto Sans (Latin, Cyrillic, Greek). Other scripts, such as Chinese, Japanese and Arabic, and emoji print as empty boxes: a known limit |
