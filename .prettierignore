@@ -1,0 +1,8 @@
+dist/
+coverage/
+data/
+pnpm-lock.yaml
+# Hand-formatted documents
+docs/
+prompts/
+CLAUDE.md

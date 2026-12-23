@@ -1,0 +1,24 @@
+{
+  "name": "@toothwallet/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toothwallet MCP server for personal AI agents (local STDIO).",
+  "type": "module",
+  "scripts": {
+    "start": "node --enable-source-maps dist/main.js"
+  },
+  "dependencies": {
+    "@toothwallet/application": "workspace:*",
+    "@toothwallet/config": "workspace:*",
+    "@toothwallet/database": "workspace:*",
+    "@toothwallet/domain": "workspace:*",
+    "@toothwallet/shared": "workspace:*",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "pino": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "mongodb-memory-server-core": "^12.1.0"
+  }
+}

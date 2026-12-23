@@ -1,0 +1,43 @@
+{
+  "name": "toothwallet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toothwallet: personal dental history and expense tracking.",
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "dev": "pnpm build:server && concurrently --kill-others-on-fail --names build,api,web --prefix-colors gray,cyan,green \"pnpm build:server --watch --preserveWatchOutput\" \"pnpm --filter @toothwallet/api dev\" \"pnpm --filter @toothwallet/web dev\"",
+    "build": "pnpm build:server && pnpm --filter @toothwallet/web build",
+    "build:server": "tsc --build",
+    "typecheck": "pnpm build:server && tsc -p tsconfig.tests.json && pnpm --filter @toothwallet/web typecheck",
+    "lint": "pnpm build:server && eslint . && prettier --check .",
+    "lint:fix": "pnpm build:server && eslint . --fix && prettier --write .",
+    "test": "pnpm build:server && vitest run",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "clean": "tsc --build --clean",
+    "db:up": "docker compose up --detach --wait && pnpm db:indexes",
+    "db:indexes": "pnpm build:server && node packages/database/dist/cli/indexes.js",
+    "db:seed": "pnpm build:server && node packages/database/dist/cli/seed.js",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs --follow mongodb",
+    "files:clean": "pnpm build:server && node apps/api/dist/cli/clean-files.js",
+    "api:start": "pnpm --filter @toothwallet/api start",
+    "mcp:start": "node apps/mcp/dist/main.js",
+    "mcp:inspect": "pnpm build:server && pnpm dlx @modelcontextprotocol/inspector@2 node apps/mcp/dist/main.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "catalog:",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "catalog:"
+  }
+}

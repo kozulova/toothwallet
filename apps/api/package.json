@@ -1,0 +1,38 @@
+{
+  "name": "@toothwallet/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toothwallet REST API.",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --enable-source-maps dist/main.js",
+    "start": "node --enable-source-maps dist/main.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.0",
+    "@nestjs/core": "^12.7.0",
+    "@nestjs/platform-express": "^12.7.0",
+    "@expo-google-fonts/noto-sans": "^0.4.2",
+    "@nestjs/swagger": "^12.1.0",
+    "@toothwallet/application": "workspace:*",
+    "@toothwallet/config": "workspace:*",
+    "@toothwallet/database": "workspace:*",
+    "@toothwallet/domain": "workspace:*",
+    "@toothwallet/shared": "workspace:*",
+    "nestjs-pino": "^5.3.2",
+    "pdfkit": "^0.21.0",
+    "pino": "catalog:",
+    "pino-http": "^11.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/pdfkit": "^0.17.0",
+    "@types/supertest": "^7.0.0",
+    "mongodb-memory-server-core": "^12.1.0",
+    "supertest": "^7.3.2",
+    "unpdf": "^3.0.0"
+  }
+}

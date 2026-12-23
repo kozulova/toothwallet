@@ -1,0 +1,22 @@
+{
+  "name": "@toothwallet/database",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toothwallet MongoDB connection, schemas and repositories.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@toothwallet/application": "workspace:*",
+    "@toothwallet/config": "workspace:*",
+    "@toothwallet/domain": "workspace:*",
+    "mongoose": "^9.13.6"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "^12.1.0"
+  }
+}

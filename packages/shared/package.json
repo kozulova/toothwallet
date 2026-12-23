@@ -1,0 +1,17 @@
+{
+  "name": "@toothwallet/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toothwallet schemas and constants shared by the web app, REST API and MCP server.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@toothwallet/domain": "workspace:*",
+    "zod": "catalog:"
+  }
+}

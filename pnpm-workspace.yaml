@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Versions used by more than one package. Reference them as "catalog:".
+catalog:
+  '@types/node': ^24.0.0
+  pino: ^10.4.0
+  # typescript-eslint 8 supports TypeScript below 6.1.
+  typescript: ~6.0.3
+  vitest: ^5.1.2
+  zod: ^4.6.7
+
+# Install scripts are blocked unless listed here. This one only sends telemetry.
+allowBuilds:
+  '@scarf/scarf': false

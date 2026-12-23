@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "experimentalDecorators": true
+  },
+  "include": [
+    "packages/*/src/**/*.test.ts",
+    "apps/api/src/**/*.test.ts",
+    "apps/mcp/src/**/*.test.ts"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@toothwallet/config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toothwallet environment loading and validation.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

@@ -1,0 +1,419 @@
+{
+  "app": {
+    "name": "Toothwallet"
+  },
+  "layout": {
+    "mainNavigation": "Main navigation",
+    "skipToContent": "Skip to content"
+  },
+  "sections": {
+    "overview": {
+      "title": "Overview",
+      "shortTitle": "Overview",
+      "subtitle": "Your dental health, organized in one place."
+    },
+    "history": {
+      "title": "Dental History",
+      "shortTitle": "History",
+      "subtitle": "Your complete treatment timeline."
+    },
+    "expenses": {
+      "title": "Expenses",
+      "shortTitle": "Expenses",
+      "subtitle": "Understand how much you spend on dental care."
+    },
+    "clinics": {
+      "title": "Clinics",
+      "shortTitle": "Clinics",
+      "subtitle": ""
+    },
+    "settings": {
+      "title": "Settings",
+      "shortTitle": "Settings",
+      "subtitle": ""
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "backToOverview": "Go to Overview"
+  },
+  "connection": {
+    "apiDown": "Toothwallet can't reach its local server. Check that it is running.",
+    "databaseDown": "Toothwallet can't reach its database. Check that it is running."
+  },
+  "and": "and",
+  "more": "+{{count}} more",
+  "cannotUndo": "This cannot be undone.",
+  "addedByAgent": "Added by AI agent",
+  "addNew": {
+    "title": "Add new",
+    "short": "Add",
+    "description": "Choose what to add."
+  },
+  "actions": {
+    "title": "Actions",
+    "addVisit": "Add dental visit",
+    "addExpense": "Add expense",
+    "addClinic": "Add clinic",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "remove": "Remove",
+    "undo": "Undo",
+    "tryAgain": "Try again",
+    "showMore": "Show more",
+    "clearAll": "Clear all",
+    "more": "More actions for {{item}}"
+  },
+  "fields": {
+    "date": "Date",
+    "description": "Description",
+    "notes": "Notes"
+  },
+  "states": {
+    "loading": "Loading",
+    "loadFailed": "This could not be loaded.",
+    "actionFailed": "That did not work. Nothing was changed."
+  },
+  "forms": {
+    "optional": "optional",
+    "choose": "Choose",
+    "saving": "Saving…",
+    "saveFailed": "This could not be saved. Your entries are still here. Check that Toothwallet is running and try again.",
+    "errorCount_one": "{{count}} field needs attention.",
+    "errorCount_other": "{{count}} fields need attention.",
+    "nothingFound": "Nothing found.",
+    "unknownChoice": "Saved, but not in this list",
+    "create": "Create “{{name}}”",
+    "discardTitle": "Discard changes?",
+    "discardDescription": "Your changes have not been saved.",
+    "discard": "Discard changes",
+    "keepEditing": "Keep editing"
+  },
+  "errors": {
+    "REQUIRED": "This field is required.",
+    "INVALID_FORMAT": "This value is not valid.",
+    "INVALID_VALUE": "This value is not valid.",
+    "TOO_LONG": "This text is too long.",
+    "NOT_FOUND": "This record no longer exists.",
+    "DATE_IN_FUTURE": "The date can't be in the future.",
+    "INVALID_AMOUNT": "Enter the amount in digits only, for example 1234.50.",
+    "visitDate": {
+      "REQUIRED": "Enter the visit date.",
+      "INVALID_FORMAT": "Enter a date from 1900 onwards."
+    },
+    "paymentDate": {
+      "REQUIRED": "Enter the payment date.",
+      "INVALID_FORMAT": "Enter a date from 1900 onwards."
+    },
+    "type": {
+      "REQUIRED": "Choose a treatment type."
+    },
+    "description": {
+      "REQUIRED": "Describe the treatment.",
+      "TOO_LONG": "Use 500 characters or fewer."
+    },
+    "notes": {
+      "TOO_LONG": "Use 5,000 characters or fewer."
+    },
+    "name": {
+      "REQUIRED": "Enter a name.",
+      "TOO_LONG": "Use 120 characters or fewer."
+    },
+    "address": {
+      "TOO_LONG": "Use 300 characters or fewer."
+    },
+    "phone": {
+      "TOO_LONG": "Use 40 characters or fewer."
+    },
+    "category": {
+      "REQUIRED": "Choose a category."
+    },
+    "amount": {
+      "REQUIRED": "Enter an amount.",
+      "NOT_POSITIVE": "Enter an amount above zero.",
+      "SEPARATORS": "Enter the amount without thousands separators, for example 1234.50.",
+      "TOO_MANY_DECIMALS_zero": "{{currency}} amounts can't have decimals.",
+      "TOO_MANY_DECIMALS_one": "{{currency}} amounts can have up to {{count}} decimal.",
+      "TOO_MANY_DECIMALS_other": "{{currency}} amounts can have up to {{count}} decimals."
+    }
+  },
+  "filters": {
+    "title": "Filters",
+    "description": "Changes apply immediately.",
+    "showResults": "Show results",
+    "clear": "Clear filters",
+    "remove": "Remove filter: {{filter}}",
+    "any": "Any",
+    "dates": "Dates",
+    "from": "From",
+    "to": "To",
+    "since": "Since {{date}}",
+    "until": "Until {{date}}",
+    "periods": {
+      "thisYear": "This year",
+      "lastYear": "Last year",
+      "last12Months": "Last 12 months",
+      "custom": "Custom dates"
+    }
+  },
+  "types": {
+    "consultation": "Consultation",
+    "diagnostics": "Diagnostics",
+    "cleaning": "Cleaning",
+    "filling": "Filling",
+    "root_canal": "Root canal",
+    "extraction": "Extraction",
+    "crown": "Crown",
+    "implant": "Implant",
+    "orthodontics": "Orthodontics",
+    "surgery": "Surgery",
+    "medication": "Medication",
+    "other": "Other"
+  },
+  "attachmentKinds": {
+    "xray": "X-ray",
+    "receipt": "Receipt",
+    "treatment_plan": "Treatment plan",
+    "photo": "Photo",
+    "other": "Other"
+  },
+  "currencies": {
+    "search": "Search by code or name",
+    "suggested": "Suggested",
+    "all": "All currencies"
+  },
+  "files": {
+    "title": "Files",
+    "count_one": "{{count}} file",
+    "count_other": "{{count}} files",
+    "fromExpense": "From expense",
+    "receipt": "Receipt",
+    "choose": "Choose files",
+    "help": "Or drop them here. PDF, JPEG, PNG or WebP, up to 20 MB each.",
+    "add": "Add file",
+    "upload": "Upload",
+    "added_one": "File added",
+    "added_other": "{{count}} files added",
+    "status": {
+      "ready": "Ready",
+      "uploading": "Uploading…",
+      "uploaded": "Uploaded",
+      "failed": "Upload failed. Try again.",
+      "rejected": "Not accepted"
+    },
+    "problems": {
+      "unsupported": "This file type isn't supported. Use PDF, JPEG, PNG or WebP.",
+      "mismatch": "The content of this file doesn't match its name. It may be damaged or renamed.",
+      "tooLarge": "This file is larger than 20 MB.",
+      "empty": "This file is empty."
+    },
+    "progress": "Uploading {{name}}",
+    "notUploaded_one": "{{count}} file was not uploaded.",
+    "notUploaded_other": "{{count}} files were not uploaded.",
+    "kind": "Kind",
+    "kindOf": "Kind of {{name}}",
+    "remove": "Remove {{name}}",
+    "open": "Open",
+    "openNamed": "Open {{name}}",
+    "download": "Download",
+    "edit": "Edit file",
+    "save": "Save file",
+    "saved": "File saved",
+    "delete": "Delete file",
+    "deleted": "File deleted",
+    "deleteTitle": "Delete {{name}}?",
+    "addedOn": "added {{date}}",
+    "link": "Link",
+    "linked": "Linked",
+    "notLinked": "Not linked",
+    "visit": "View visit",
+    "expense": "View expense",
+    "replacesExpense": "This file belongs to an expense. Choosing a visit replaces that link.",
+    "empty": "Keep X-rays, receipts and treatment plans here.",
+    "noResults": "No files match these filters."
+  },
+  "overview": {
+    "totalSpent": "Total spent",
+    "dentalVisits": "Dental visits",
+    "moreCurrencies_one": "{{count}} more currency",
+    "moreCurrencies_other": "{{count}} more currencies",
+    "spending": "Spending over time",
+    "chart": "Spending per month in {{currency}}",
+    "month": "Month",
+    "soFar": "so far",
+    "showTable": "Show as table",
+    "showChart": "Show as chart",
+    "noRecentSpending": "No {{currency}} expenses in the last 12 months.",
+    "noExpenses": "Add an expense to see your spending over time.",
+    "recentActivity": "Recent activity",
+    "viewHistory": "View history",
+    "expense": "Expense",
+    "welcomeTitle": "Welcome to Toothwallet",
+    "welcome": "Keep your dental visits, treatments and costs in one place. Start with your latest visit. You can fill in older ones any time.",
+    "firstVisit": "Add first visit",
+    "firstExpense": "Add first expense"
+  },
+  "history": {
+    "views": "Dental History views",
+    "timeline": "Timeline",
+    "teeth": "Teeth",
+    "treatment": "Treatment",
+    "toothLabel": "Tooth",
+    "tooth": "Tooth {{tooth}}",
+    "empty": "Your timeline starts with your first visit.",
+    "noResults": "No visits match these filters.",
+    "files": "Files"
+  },
+  "teeth": {
+    "chart": "Tooth chart",
+    "choose": "Choose a tooth to see its history.",
+    "empty": "Teeth you record in a visit are marked here. Choose a tooth to see its history.",
+    "none": "none",
+    "treated": "Treated teeth",
+    "treatments_zero": "no treatments",
+    "treatments_one": "{{count}} treatment",
+    "treatments_other": "{{count}} treatments",
+    "last": "last {{date}}",
+    "noHistory": "No treatments recorded for this tooth.",
+    "remove": "Remove {{tooth}}",
+    "patientsRight": "Patient's right",
+    "patientsLeft": "Patient's left",
+    "sides": {
+      "upperRight": "Upper right",
+      "upperLeft": "Upper left",
+      "lowerRight": "Lower right",
+      "lowerLeft": "Lower left"
+    }
+  },
+  "visits": {
+    "count_one": "{{count}} visit",
+    "count_other": "{{count}} visits",
+    "add": "Add visit",
+    "edit": "Edit visit",
+    "view": "View details",
+    "delete": "Delete visit",
+    "save": "Save visit",
+    "saved": "Visit saved",
+    "deleted": "Visit deleted",
+    "missing": "This visit no longer exists.",
+    "untitled": "Dental visit",
+    "backToHistory": "Go to Dental History",
+    "search": "Search visits",
+    "information": "Visit information",
+    "date": "Visit date",
+    "dentist": "Dentist",
+    "specialty": "Specialty",
+    "treatments": "Treatments",
+    "treatmentNumber": "Treatment {{number}}",
+    "treatmentType": "Treatment type",
+    "treatmentError": "Needs attention",
+    "teeth": "Teeth",
+    "teethOf": "{{treatment}}: teeth",
+    "addTreatment": "Add treatment",
+    "removeTreatment": "Remove treatment {{number}}",
+    "treatmentRemoved": "Treatment removed",
+    "treatedTeeth": "Treated teeth",
+    "noTreatments": "Visit without treatments",
+    "noTreatmentsRecorded": "No treatments recorded.",
+    "noTooth": "No specific tooth",
+    "deleteTitle": "Delete visit on {{date}}?",
+    "keeps": "{{records}} will be kept but no longer linked to a visit."
+  },
+  "expenses": {
+    "count_one": "{{count}} expense",
+    "count_other": "{{count}} expenses",
+    "none": "No expenses",
+    "noneYet": "No expenses yet",
+    "edit": "Edit expense",
+    "delete": "Delete expense",
+    "save": "Save expense",
+    "saved": "Expense saved",
+    "deleted": "Expense deleted",
+    "missing": "This expense no longer exists.",
+    "amount": "Amount",
+    "currency": "Currency",
+    "paymentDate": "Payment date",
+    "category": "Category",
+    "visit": "Associated visit",
+    "noVisit": "No visit",
+    "clinic": "Clinic",
+    "clinicOfVisit": "{{name}} (from the visit)",
+    "noClinicOnVisit": "No clinic on this visit",
+    "clinicOrVisit": "Clinic or visit",
+    "visitOn": "visit on {{date}}",
+    "viewVisit": "View visit",
+    "linkedVisit": "Linked visit",
+    "linked": "Linked to a visit",
+    "notLinked": "Not linked to a visit",
+    "totalFiltered": "Total for these filters",
+    "showCategories": "Show by category",
+    "hideCategories": "Hide categories",
+    "empty": "Add your first expense to see what dental care costs you.",
+    "noResults": "No expenses match these filters.",
+    "deleteTitle": "Delete expense of {{amount}}?",
+    "keepsFiles_one": "Its {{count}} file will be kept.",
+    "keepsFiles_other": "Its {{count}} files will be kept."
+  },
+  "clinics": {
+    "count_one": "{{count}} clinic",
+    "count_other": "{{count}} clinics",
+    "none": "No clinic",
+    "name": "Name",
+    "address": "Address",
+    "phone": "Phone",
+    "edit": "Edit clinic",
+    "delete": "Delete clinic",
+    "save": "Save clinic",
+    "saved": "Clinic saved",
+    "deleted": "Clinic deleted",
+    "missing": "This clinic no longer exists.",
+    "search": "Search clinics",
+    "searchOrAdd": "Search or add a clinic",
+    "similar": "You already have “{{name}}”.",
+    "viewVisits": "View visits",
+    "viewExpenses": "View expenses",
+    "empty": "Add the clinics you visit to link them to visits and expenses.",
+    "noResults": "No clinics match your search.",
+    "deleteTitle": "Delete {{name}}?",
+    "inUseTitle": "{{name}} can't be deleted",
+    "inUse": "It is used by {{uses}}."
+  },
+  "settings": {
+    "currency": "Preferred display currency",
+    "currencyHelp": "Shown first and used for new expenses. Your saved expenses keep their own currency. Nothing is converted.",
+    "dateFormat": "Date format",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "device": "Same as device"
+    },
+    "about": "About Toothwallet",
+    "version": "Version {{version}}",
+    "noAdvice": "Toothwallet is a personal record. It does not give medical advice."
+  },
+  "exports": {
+    "title": "Export dental history",
+    "help": "Create a PDF to print or share, or a JSON file with the same records.",
+    "open": "Export",
+    "description": "Contains your visits and treatments. Attached files are listed by name but not included.",
+    "period": "Period (leave empty for everything)",
+    "includeExpenses": "Include expenses",
+    "includeNotes": "Include notes",
+    "create": {
+      "pdf": "Create PDF",
+      "json": "Create JSON file"
+    },
+    "empty": "There are no visits in this period.",
+    "failed": "The file could not be created. Try again.",
+    "format": "Format",
+    "formats": {
+      "pdf": "PDF, to read and print",
+      "json": "JSON, for other software"
+    },
+    "name": "Name on the document",
+    "nameNote": "Not stored.",
+    "creating": "Creating…"
+  }
+}

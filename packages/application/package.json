@@ -1,0 +1,17 @@
+{
+  "name": "@toothwallet/application",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toothwallet application services and the ports they need.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@toothwallet/domain": "workspace:*",
+    "@toothwallet/shared": "workspace:*"
+  }
+}

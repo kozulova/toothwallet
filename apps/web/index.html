@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Your dental history. Your expenses. Your control." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Toothwallet</title>
+    <script>
+      // Sets the theme before the first paint. Kept in step with src/lib/settings.ts.
+      (() => {
+        let theme;
+        try {
+          theme = JSON.parse(localStorage.getItem('toothwallet.settings') ?? '{}').theme;
+        } catch {
+          // Storage can be blocked. The device setting applies.
+        }
+        const dark =
+          theme === 'dark' ||
+          (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

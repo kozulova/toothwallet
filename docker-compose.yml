@@ -1,0 +1,31 @@
+name: toothwallet
+
+services:
+  mongodb:
+    image: mongo:8.3
+    # Transactions need a replica set, so one node runs as "rs0".
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    ports:
+      # Loopback only: the database has no password.
+      - '127.0.0.1:27017:27017'
+    volumes:
+      - mongodb-data:/data/db
+    # Creates the replica set on first start. Healthy once writes are possible.
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          try { rs.status() } catch (error) {
+          rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: '127.0.0.1:27017' }] }) }
+          if (!db.hello().isWritablePrimary) quit(1)
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  mongodb-data:
