@@ -1,28 +1,17 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { signOut, useAuth } from '@/lib/session';
+import { useAuth } from '@/lib/session';
+
+import { useSignOut } from './use-sign-out';
 
 /** Who is signed in, and signing out. */
 export function AccountSetting() {
   const { t } = useTranslation();
   const session = useAuth();
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const { isSigningOut, handleSignOut } = useSignOut();
   if (session.status !== 'signedIn') return null;
   const { name, email } = session.user;
-
-  async function handleSignOut(): Promise<void> {
-    if (isSigningOut) return;
-    setIsSigningOut(true);
-    try {
-      await signOut();
-    } catch {
-      toast.error(t('auth.signOutFailed'));
-      setIsSigningOut(false);
-    }
-  }
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">

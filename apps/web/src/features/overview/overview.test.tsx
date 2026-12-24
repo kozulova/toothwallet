@@ -55,7 +55,8 @@ describe('family overview', () => {
     renderApp('/?from=2025-01-01&to=2025-12-31', FAMILY);
     expect(await card(/^Total for these filters/)).toBeTruthy();
     expect(screen.queryByText('Spent in 2026')).toBeNull();
-    const row = await screen.findByRole('link', { name: /^Ann Example/ });
+    const main = within(screen.getByRole('main'));
+    const row = await main.findByRole('link', { name: /^Ann Example/ });
     expect(row.getAttribute('href')).toBe(
       `/expenses?from=2025-01-01&to=2025-12-31&memberId=${owner.id}`,
     );

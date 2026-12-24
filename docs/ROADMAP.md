@@ -123,6 +123,7 @@ Family management needs a user, so the two are built in this order. Each step en
 | 7 | `familyId` and member on all records, migration, member field and filter, MCP (**done**) | Family E |
 | 8 | Baby teeth: rules, names, tooth chart, export, MCP (**done**) | None, decided separately |
 | 9 | Family overview (**done**) | Family F |
+| 9a | Public landing page with sign-in (**done**) | Landing prompt |
 | 10 | Security review of everything together | Auth 5 |
 
 Kubernetes (Auth 6) is not planned. The owner decided against it on 24 December 2026; Docker Compose stays.

@@ -34,8 +34,12 @@ let current = load();
 const listeners = new Set<() => void>();
 const darkDevice = () => window.matchMedia('(prefers-color-scheme: dark)');
 
+let isAlwaysLight = false;
+
 function applyTheme(): void {
-  const dark = current.theme === 'dark' || (current.theme === 'device' && darkDevice().matches);
+  const dark =
+    !isAlwaysLight &&
+    (current.theme === 'dark' || (current.theme === 'device' && darkDevice().matches));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 }
 
@@ -57,6 +61,16 @@ function subscribe(listener: () => void): () => void {
 
 export function useSettings(): Settings {
   return useSyncExternalStore(subscribe, () => current);
+}
+
+/** The public pages have no dark version. Returns what brings back the chosen theme. */
+export function keepLight(): () => void {
+  isAlwaysLight = true;
+  applyTheme();
+  return () => {
+    isAlwaysLight = false;
+    applyTheme();
+  };
 }
 
 /** Follows the device while the theme is "device". */

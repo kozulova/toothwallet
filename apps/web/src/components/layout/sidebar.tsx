@@ -5,6 +5,7 @@ import { AddNewMenu } from '@/components/add-new-menu';
 import { cn } from '@/lib/utils';
 
 import { isInSection, NAVIGATION_ITEMS } from './navigation-items';
+import { SidebarProfile } from './sidebar-profile';
 
 /** Full width from 1,024 px, narrow with small labels from 768 px, hidden below. */
 export function Sidebar() {
@@ -12,7 +13,7 @@ export function Sidebar() {
   const { pathname } = useLocation();
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col gap-6 bg-card px-2 py-6 md:flex lg:w-60 lg:px-4">
+    <aside className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col gap-6 overflow-y-auto bg-card px-2 py-6 md:flex lg:w-60 lg:px-4">
       <p className="hidden px-3 text-lg font-semibold lg:block">{t('app.name')}</p>
       <AddNewMenu />
       <nav aria-label={t('layout.mainNavigation')}>
@@ -39,6 +40,7 @@ export function Sidebar() {
           ))}
         </ul>
       </nav>
+      <SidebarProfile />
     </aside>
   );
 }

@@ -132,7 +132,7 @@ Restyle them through tokens. Do not fork them unless a behavior is missing.
 | Component | Purpose | Main props |
 |---|---|---|
 | `AppLayout` | Navigation, page area, toasts, "not connected" banner | `children` |
-| `Sidebar` | Desktop navigation with AddNewMenu | none |
+| `Sidebar` | Desktop navigation with AddNewMenu, the owner's profile and signing out | none |
 | `MobileNavigation` | Bottom navigation with five items | none |
 | `AddNewMenu` | "Add new" button with three choices | none |
 | `PageHeader` | Title, subtitle, main action, optional back link | `title`, `subtitle?`, `action?`, `backTo?` |
@@ -309,3 +309,21 @@ Light, dark, or the device setting (default). The theme is applied before first 
 - Never comment on oral health or spending. No "Great, no treatments this year!" and no "You spent more than usual".
 - Buttons keep the same words through a flow: "Save visit" leads to "Visit saved".
 - All text goes through the translation file. Allow 40% extra length.
+
+## 10. Public pages
+
+The landing page and the Privacy, Terms and Contact pages speak to visitors, so they are friendlier than the app. They use the app's own tokens, plus those in `apps/web/src/styles/landing.css`.
+
+| Token | Color | Use |
+|---|---|---|
+| `ink` | `#16343A` | Headings, hair in the drawings |
+| `mint`, `lilac`, `peach`, `sky` | `#2B8F8A`, `#8069C4`, `#E58A5B`, `#4F86CC` | One person of the example family each: Alex, Sarah, Emma, Noah. Never text |
+| The same with `-soft` | `#D8EFEB`, `#E8E2F7`, `#FDE5D8`, `#DCEAF9` | Backgrounds |
+
+- **Type:** headings in Gabarito, everything else in Inter. Heading sizes: 44 to 76 px at the top, 34 to 48 px for sections, 22 to 36 px inside them.
+- **Shape:** 32 px corners for large panels, 24 px for cards, 12 to 16 px for pictures of the app, pills for buttons.
+- **Shadow:** `shadow-window`, only below pictures of the app.
+- **Always light.** The chosen theme comes back after signing in.
+- **Drawings** are code (`features/landing/portrait.tsx`, `components/logo.tsx`), so there are no image files.
+- **Motion:** pictures settle while they scroll into view. Not with "reduce motion", and not in browsers without scroll timelines.
+- **Sizes checked:** 360, 390, 768, 1,280 and 1,440 px.

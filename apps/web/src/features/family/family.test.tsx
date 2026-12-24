@@ -46,7 +46,7 @@ describe('family page', () => {
 
   it('needs someone who is signed in', async () => {
     const { all } = renderApp('/family', { 'POST /auth/refresh': problem(401, 'UNAUTHENTICATED') });
-    await waitFor(() => expect(window.location.pathname).toBe('/login'));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(all.some(({ path }) => path.startsWith('/families'))).toBe(false);
   });
 

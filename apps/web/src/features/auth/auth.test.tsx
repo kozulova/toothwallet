@@ -1,9 +1,10 @@
-import { act, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/lib/api-client';
 import { refreshSession } from '@/lib/session';
-import { authSession, page, visit } from '@/testing/mock-data';
+import { updateSettings } from '@/lib/settings';
+import { authSession, owner, page, visit } from '@/testing/mock-data';
 import { inOrder, renderApp } from '@/testing/render-app';
 
 /** Stands in for Google's button, which only Google's own script can draw. */
@@ -29,9 +30,16 @@ const refused = () => problem(401, 'UNAUTHENTICATED');
 const newSession = { ...authSession, accessToken: 'token-2' };
 const SIGNED_OUT = { 'POST /auth/refresh': refused() };
 
-const googleButton = () => screen.findByRole('button', { name: 'Continue with Google' });
+/** The landing page has three: in the navigation, at the top and at the end. */
+const googleButtons = () => screen.findAllByRole('button', { name: 'Continue with Google' });
+const googleButton = async () => (await googleButtons())[0] as HTMLElement;
 const refreshes = (all: { path: string }[]) =>
   all.filter(({ path }) => path === '/auth/refresh').length;
+
+// Loaded on demand. The first time can take longer than a test waits for a button.
+beforeAll(async () => {
+  await import('@/pages/landing-page');
+});
 
 describe('signing in', () => {
   it('sends the Google credential, returns to the page that was asked for, and stores nothing', async () => {
@@ -82,6 +90,85 @@ describe('signing in', () => {
   });
 });
 
+describe('the landing page', () => {
+  it('has three buttons that start the same sign-in, and sends one request at a time', async () => {
+    const answer = Promise.withResolvers<Response>();
+    const { all, user } = renderApp('/', SIGNED_OUT);
+    const buttons = await googleButtons();
+    expect(buttons).toHaveLength(3);
+
+    const { fetch } = globalThis;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+      Promise.all([fetch(input, init).catch(() => undefined), answer.promise]).then(
+        ([, response]) => response,
+      ),
+    );
+    for (const button of buttons) await user.click(button);
+    expect(all.filter(({ path }) => path === '/auth/google')).toHaveLength(1);
+    expect(screen.getAllByText('Signing in…').length).toBeGreaterThan(1);
+
+    answer.resolve(Response.json(authSession));
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
+  });
+
+  it('still returns to the page that was asked for after reading a section', async () => {
+    const { user } = renderApp('/history', { ...SIGNED_OUT, 'POST /auth/google': authSession });
+    await user.click(await screen.findByRole('link', { name: 'Explore features' }));
+    expect(window.location.hash).toBe('#features');
+    await user.click(await googleButton());
+    expect(await screen.findByRole('heading', { name: 'Dental History' })).toBeTruthy();
+  });
+
+  it('lets visitors look at one person of the example family', async () => {
+    const { user } = renderApp('/', SIGNED_OUT);
+    const demo = within(await screen.findByRole('region', { name: /example family/ }));
+    expect(demo.getByRole('status').textContent).toBe('Family dental expenses$1,240');
+    for (const [name, total] of [
+      ['Alex', '$520'],
+      ['Sarah', '$380'],
+      ['Emma', '$210'],
+      ['Noah', '$130'],
+    ] as const) {
+      await user.click(demo.getByRole('button', { name: `${name} ${total}` }));
+      expect(demo.getByRole('status').textContent).toBe(`${name}’s dental expenses${total}`);
+    }
+    expect(demo.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'NCheck-upNoah, 8 Oct$60',
+      'NCleaningNoah, 15 Apr$70',
+    ]);
+  });
+
+  it('opens and closes the menu', async () => {
+    const { user } = renderApp('/', SIGNED_OUT);
+    await user.click(await screen.findByRole('button', { name: 'Open menu' }));
+    expect(screen.getByRole('navigation', { name: 'Menu' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open menu' }));
+  });
+
+  it('is always light, and gives the chosen theme back afterwards', async () => {
+    updateSettings({ theme: 'dark' });
+    const { user } = renderApp('/', { ...SIGNED_OUT, 'POST /auth/google': authSession });
+    const button = await googleButton();
+    expect(document.documentElement.dataset.theme).toBe('light');
+    await user.click(button);
+    await screen.findByRole('heading', { name: 'Overview' });
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    updateSettings({ theme: 'device' });
+  });
+
+  it.each([
+    ['/privacy', 'Privacy Policy'],
+    ['/terms', 'Terms of Service'],
+    ['/contact', 'Contact'],
+  ])('%s can be read without signing in', async (path, title) => {
+    renderApp(path, SIGNED_OUT);
+    expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
+    expect(window.location.pathname).toBe(path);
+  });
+});
+
 describe('protected pages', () => {
   it('restores the session after a reload', async () => {
     const { all } = renderApp('/');
@@ -94,11 +181,11 @@ describe('protected pages', () => {
   it('asks for no records while signed out', async () => {
     const { all } = renderApp('/settings', SIGNED_OUT);
     await googleButton();
-    expect(window.location.pathname).toBe('/login');
+    expect(window.location.pathname).toBe('/');
     expect(all.map(({ path }) => path)).toEqual(['/auth/refresh']);
   });
 
-  it('leaves the login page when already signed in', async () => {
+  it('leads from the old login address to the start', async () => {
     renderApp('/login');
     await waitFor(() => expect(window.location.pathname).toBe('/'));
   });
@@ -177,13 +264,26 @@ describe('an expired access token', () => {
 });
 
 describe('signing out', () => {
-  it('ends the session on the server, forgets the records and shows the login page', async () => {
+  const inSettings = () => within(screen.getByRole('main'));
+
+  it('is also in the sidebar, below the name and the role', async () => {
+    const { all, user } = renderApp('/', { 'POST /auth/logout': new Response(null) });
+    const sidebar = within(await screen.findByRole('complementary'));
+    const profile = await sidebar.findByRole('link', { name: 'Ann Example Account owner' });
+    expect(profile.getAttribute('href')).toBe(`/family/${owner.id}`);
+
+    await user.click(sidebar.getByRole('button', { name: 'Sign out' }));
+    expect(await googleButton()).toBeTruthy();
+    expect(all.filter(({ path }) => path === '/auth/logout')).toHaveLength(1);
+  });
+
+  it('ends the session on the server, forgets the records and shows the landing page', async () => {
     const { all, user } = renderApp('/settings', {
       'POST /auth/logout': new Response(null),
       'POST /auth/google': newSession,
     });
     expect(await screen.findByText('ann@example.com')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    await user.click(inSettings().getByRole('button', { name: 'Sign out' }));
 
     await user.click(await googleButton());
     expect(all.filter(({ path }) => path === '/auth/logout')).toHaveLength(1);
@@ -195,8 +295,9 @@ describe('signing out', () => {
     const { user } = renderApp('/settings', {
       'POST /auth/logout': new Response('', { status: 502 }),
     });
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByText('ann@example.com');
+    await user.click(inSettings().getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByText(/You are still signed in/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(inSettings().getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 });

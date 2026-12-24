@@ -86,7 +86,7 @@ sequenceDiagram
 - **Only a clear "no" signs out.** If the server cannot be reached, the session is kept, and the app tries again.
 - **Nothing remains:** loaded records are dropped from memory when signing out, or when another person signs in.
 - **Files** are loaded with the token and then shown from memory. A plain link could not send it.
-- Google's script is loaded on the login page only. The client ID comes from `GOOGLE_CLIENT_ID`; Vite passes on that one value.
+- Google's script is loaded on the landing page only. Its three buttons share one sign-in (`features/auth/google-sign-in.tsx`), so only one request runs at a time. The client ID comes from `GOOGLE_CLIENT_ID`; Vite passes on that one value.
 
 ## Cookie
 

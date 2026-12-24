@@ -7,7 +7,7 @@ The main journeys, including what happens when something goes wrong. Screens are
 ```mermaid
 flowchart TD
     A[Open Toothwallet] --> L{Signed in?}
-    L -->|No| M[Continue with Google]
+    L -->|No| M[Landing page: Continue with Google]
     L -->|Yes| B{Any visits or expenses?}
     M --> B
     B -->|No| C[Welcome on Overview]
@@ -156,7 +156,7 @@ The dialog states that files are listed but not included, and that the name is n
 |---|---|
 | API not running | Banner: "Toothwallet can't reach its local server. Check that it is running." It disappears when the connection returns. Forms keep their content |
 | API not running when the app opens | "Toothwallet can't reach its server". The page continues by itself, and nobody has to sign in again |
-| Signed out for 7 days without use, or in another tab | The login page. After signing in, the page they were on |
+| Signed out for 7 days without use, or in another tab | The landing page. After signing in, the page they were on |
 | Google sign-in fails | A sentence below the button that says what to do. No technical details |
 | Signing out fails | "You are still signed in", because the cookie is still there |
 | One section fails | An error in that section only, with "Try again". Other sections still work |

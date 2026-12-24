@@ -1,0 +1,61 @@
+@import '@fontsource-variable/gabarito';
+
+/*
+ * Only for the public pages, which are always light. Mint, lilac, peach and sky each stand for one
+ * person of the example family, in every chart, list and drawing.
+ */
+@theme {
+  --font-display: 'Gabarito Variable', 'Inter Variable', system-ui, sans-serif;
+
+  --color-ink: #16343a;
+  --color-mint: #2b8f8a;
+  --color-mint-soft: #d8efeb;
+  --color-lilac: #8069c4;
+  --color-lilac-soft: #e8e2f7;
+  --color-peach: #e58a5b;
+  --color-peach-soft: #fde5d8;
+  --color-sky: #4f86cc;
+  --color-sky-soft: #dceaf9;
+
+  --shadow-window: 0 1px 2px rgb(22 52 58 / 0.06), 0 24px 60px -20px rgb(22 52 58 / 0.22);
+}
+
+@layer base {
+  html:has([data-public-page]) {
+    scroll-behavior: smooth;
+  }
+}
+
+/*
+ * Drawings settle into place while they scroll into view. Browsers without scroll timelines show
+ * them finished, and so does "reduce motion".
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .settle {
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+
+    .grow-bars {
+      transform-origin: bottom;
+      animation: grow linear both;
+      animation-timeline: view();
+      animation-range: entry 20% entry 100%;
+    }
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0.2;
+    transform: translateY(28px);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleY(0.15);
+  }
+}

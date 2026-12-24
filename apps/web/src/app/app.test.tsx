@@ -55,6 +55,32 @@ describe('navigation and states', () => {
   });
 });
 
+describe('dialogs with their own address', () => {
+  it('open when their link is clicked, and return to the page before', async () => {
+    const { user } = renderApp(`/family/${owner.id}`, {
+      [`GET /families/me/members/${owner.id}`]: owner,
+    });
+    await user.click(await screen.findByRole('link', { name: 'Edit your profile' }));
+    expect(await screen.findByRole('dialog', { name: 'Edit your profile' })).toBeTruthy();
+    expect(window.location.pathname).toBe(`/family/${owner.id}/edit`);
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(window.location.pathname).toBe(`/family/${owner.id}`));
+  });
+
+  it.each([
+    ['Add expense', '/expenses/new'],
+    ['Add clinic', '/clinics/new'],
+  ])('%s opens from the menu', async (name, address) => {
+    const { user } = renderApp('/history');
+    const sidebar = within(await screen.findByRole('complementary'));
+    await user.click(sidebar.getByRole('button', { name: 'Add new' }));
+    await user.click(await screen.findByRole('menuitem', { name }));
+    expect(await screen.findByRole('dialog', { name })).toBeTruthy();
+    expect(window.location.pathname).toBe(address);
+  });
+});
+
 describe('visit form', () => {
   it('sends only what was entered and skips an untouched treatment', async () => {
     const { user, sent } = renderApp('/visits/new', {

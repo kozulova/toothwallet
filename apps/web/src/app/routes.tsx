@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router';
+import { Navigate, type RouteObject } from 'react-router';
 
 import { AppLayout } from '@/components/layout/app-layout';
 import { RequireUser } from '@/features/auth/require-user';
@@ -6,11 +6,17 @@ import { NotFoundPage } from '@/pages/not-found-page';
 
 /**
  * Pages load when they are first opened. Routes inside "expenses", "clinics", "family" and "settings" are
- * dialogs: they have their own address and appear over the page. Everything except the login page
- * needs someone who is signed in.
+ * dialogs: they have their own address and appear over the page. Everything except the public
+ * pages needs someone who is signed in. Without anyone, "/" is the landing page.
  */
 export const routes: RouteObject[] = [
-  { path: 'login', lazy: () => import('@/pages/login-page'), HydrateFallback: () => null },
+  // An older address. Signing in is part of the landing page.
+  { path: 'login', element: <Navigate to="/" replace /> },
+  ...['privacy', 'terms', 'contact'].map((path) => ({
+    path,
+    lazy: () => import('@/pages/info-page'),
+    HydrateFallback: () => null,
+  })),
   {
     element: <RequireUser />,
     HydrateFallback: () => null,

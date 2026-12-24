@@ -43,7 +43,6 @@
     "backToOverview": "Go to Overview"
   },
   "auth": {
-    "title": "Sign in",
     "account": "Account",
     "signingIn": "Signing in…",
     "signOut": "Sign out",
@@ -59,7 +58,8 @@
       "SERVER_UNAVAILABLE": "Toothwallet can't reach its server. Check that it is running, then try again.",
       "NO_GOOGLE": "The Google button could not be loaded. Check your internet connection or ad blocker.",
       "FAILED": "Signing in did not work. Try again."
-    }
+    },
+    "loadAgain": "Reload page"
   },
   "connection": {
     "apiDown": "Toothwallet can't reach its local server. Check that it is running.",
@@ -514,5 +514,232 @@
     "name": "Name on the document",
     "nameNote": "Replaces the name of the family member. Not stored.",
     "creating": "Creating…"
+  },
+  "landing": {
+    "pageTitle": "Toothwallet — Your Family Dental Expenses in One Place",
+    "home": "Toothwallet, start page",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "links": {
+      "features": "Features",
+      "how-it-works": "How it works",
+      "families": "For families",
+      "faq": "FAQ"
+    },
+    "hero": {
+      "title": "Your family’s dental care, organized.",
+      "text": "Keep track of dental treatments, manage expenses, and organize dental history for everyone in your family — all in one simple place.",
+      "explore": "Explore features",
+      "free": "Free to get started. No complicated spreadsheets."
+    },
+    "demo": {
+      "label": "Try the overview with an example family",
+      "example": "Example data",
+      "everyone": "Everyone",
+      "familyTotal": "Family dental expenses",
+      "totalOf": "{{name}}’s dental expenses",
+      "choose": "Family member",
+      "overTime": "Spending over time",
+      "recent": "Recent treatments",
+      "chart": "Bar chart of example spending per month: {{name}}"
+    },
+    "benefits": {
+      "title": "Everything about your family’s dental expenses in one place.",
+      "treatments": {
+        "title": "Track dental treatments",
+        "text": "Keep a clear history of dental procedures, dates, notes, and costs."
+      },
+      "family": {
+        "title": "Manage your family",
+        "text": "Create profiles for yourself, your spouse, and your children. Everyone’s dental information stays separate."
+      },
+      "expenses": {
+        "title": "Understand your expenses",
+        "text": "See how much you spend on dental care, by person and across your entire family."
+      },
+      "history": {
+        "title": "Never lose dental history",
+        "text": "Past treatments and their costs stay organized, ready whenever you need them."
+      },
+      "records_one": "{{count}} treatment",
+      "records_other": "{{count}} treatments"
+    },
+    "steps": {
+      "title": "Getting started takes just a few minutes.",
+      "account": "Signed in with Google",
+      "addMember": "Add",
+      "signIn": {
+        "title": "Sign in with Google",
+        "text": "Create your Toothwallet account using your Google account."
+      },
+      "family": {
+        "title": "Add your family",
+        "text": "Create profiles for yourself, your spouse, and your children. Only you sign in. They need no accounts."
+      },
+      "track": {
+        "title": "Track dental care",
+        "text": "Add treatments, record costs, and view your family’s dental history and expenses."
+      }
+    },
+    "showcase": {
+      "title": "Designed to make dental expense tracking simple.",
+      "total": "Total spent",
+      "members": "Family members",
+      "child": "Child",
+      "treatmentHistory": "Treatment history",
+      "dashboard": {
+        "title": "See the whole family at a glance",
+        "text": "The overview adds up what everyone has spent, shows how it changes from month to month, and lists the latest treatments.",
+        "picture": "Example of the family overview: $1,240 spent in total, 4 family members, spending per month and the latest treatments."
+      },
+      "profile": {
+        "title": "Give everyone their own page",
+        "text": "Open Emma’s profile to see every treatment she has had and what it cost, without anyone else’s records in between.",
+        "picture": "Example of a profile: Emma, $210 spent in total, with her X-ray, check-up and filling."
+      },
+      "history": {
+        "title": "Look up any treatment, years later",
+        "text": "What was done, when, at which clinic, what it cost, and the notes you wanted to remember.",
+        "picture": "Example of a treatment history: treatments with date, clinic, cost and notes."
+      }
+    },
+    "family": {
+      "title": "One account. Your whole family.",
+      "text": "Manage dental expenses and treatment history for everyone you care about, without creating separate accounts.",
+      "roles": {
+        "alex": "Parent, signs in",
+        "sarah": "Parent",
+        "emma": "Child",
+        "noah": "Child"
+      },
+      "facts": {
+        "account": {
+          "title": "One Google account",
+          "text": "You sign in, and you manage the family."
+        },
+        "profiles": {
+          "title": "A profile for each person",
+          "text": "Children can have baby teeth in their dental chart, too."
+        },
+        "records": {
+          "title": "Records stay with their person",
+          "text": "Every treatment and expense belongs to one family member."
+        },
+        "expenses": {
+          "title": "Together or separately",
+          "text": "View the costs of the whole family, or of one person."
+        }
+      }
+    },
+    "expenses": {
+      "title": "Know where your dental budget goes.",
+      "text": "See what a year of dental care adds up to, who it was for, and which months were expensive.",
+      "byPerson": "By family member",
+      "recent": "Recent dental costs",
+      "picture": "Example expenses: $1,240 in total. Alex $520, Sarah $380, Emma $210, Noah $130. With a chart per month and the latest costs."
+    },
+    "useCases": {
+      "title": "Made for real family life.",
+      "parents": {
+        "title": "Parents tracking children’s dental care",
+        "text": "Check-ups, first fillings, and what the dentist said last time."
+      },
+      "couples": {
+        "title": "Couples managing household expenses",
+        "text": "One place for both, so nobody has to ask who paid for what."
+      },
+      "individuals": {
+        "title": "Individuals keeping their own history",
+        "text": "Useful when you move, change dentists, or just forget."
+      },
+      "budgets": {
+        "title": "Families planning dental budgets",
+        "text": "Look at what past years cost before you plan the next one."
+      }
+    },
+    "privacy": {
+      "title": "Your family’s dental information stays personal.",
+      "text": "You decide what to record, and it stays in your account.",
+      "google": {
+        "title": "You sign in with Google",
+        "text": "There is no Toothwallet password to remember or lose. Toothwallet never sees your Google password."
+      },
+      "workspace": {
+        "title": "A private space for your family",
+        "text": "Each account has its own family, separate from all others."
+      },
+      "owner": {
+        "title": "You control access",
+        "text": "Only the account owner can open the family and its records."
+      },
+      "members": {
+        "title": "Nobody else needs an account",
+        "text": "Your spouse and children are profiles. They have no login."
+      },
+      "sharing": {
+        "title": "Nothing is public",
+        "text": "Records and files have no public pages or links."
+      }
+    },
+    "faq": {
+      "title": "Questions, answered.",
+      "what": {
+        "question": "What is Toothwallet?",
+        "answer": "A personal place for the dental history and dental expenses of you and your family. You add treatments, costs, notes and files, and Toothwallet keeps them organized."
+      },
+      "price": {
+        "question": "Is Toothwallet free?",
+        "answer": "It is free to get started. Check the application for current plan details."
+      },
+      "children": {
+        "question": "Can I track dental expenses for my children?",
+        "answer": "Yes. Each child has a profile with their own treatments and expenses. Their dental chart can show baby teeth."
+      },
+      "spouse": {
+        "question": "Can my spouse have a separate profile?",
+        "answer": "Yes. You can add your spouse, your children, and other relatives, each with their own profile."
+      },
+      "accounts": {
+        "question": "Do family members need their own accounts?",
+        "answer": "No. Only you sign in, with your Google account. You manage everyone else."
+      },
+      "past": {
+        "question": "Can I record past dental treatments?",
+        "answer": "Yes. Choose the date when it happened. If you no longer know the clinic or the cost, leave it out."
+      },
+      "total": {
+        "question": "Can I see total family dental expenses?",
+        "answer": "Yes. The overview shows the total of the whole family and of each person. If you paid in several currencies, each has its own total."
+      },
+      "diagnosis": {
+        "question": "Is Toothwallet a dental diagnosis application?",
+        "answer": "No. Toothwallet records what happened and what it cost. It gives no diagnosis and no treatment advice. For those, ask your dentist."
+      }
+    },
+    "final": {
+      "title": "Make dental expenses easier to manage.",
+      "text": "Start organizing your family’s dental history and expenses today."
+    },
+    "footer": {
+      "about": "Dental history and expenses for you and your family, in one place.",
+      "product": "Product",
+      "legal": "Company"
+    }
+  },
+  "info": {
+    "back": "Back to the start page",
+    "privacy": {
+      "title": "Privacy Policy",
+      "text": "The privacy policy is not published yet. What you can know today: Toothwallet takes only your name, email address and picture from Google, and only your own account can open the records you add."
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "text": "The terms of service are not published yet. Toothwallet is still being built. It is a personal record of dental care and costs, and gives no medical advice."
+    },
+    "contact": {
+      "title": "Contact",
+      "text": "There is no contact address yet. It will be published here."
+    }
   }
 }
