@@ -15,13 +15,17 @@ import {
   ExpenseService,
   ExportService,
   FileService,
+  FamilyMemberService,
+  FamilyService,
   HealthService,
   type Services,
+  SessionService,
   ToothService,
+  UserService,
   VisitService,
 } from '@toothwallet/application';
 import type { ApiEnv } from '@toothwallet/config';
-import { Database } from '@toothwallet/database';
+import { Database, OldRecordsError } from '@toothwallet/database';
 import { Logger } from 'nestjs-pino';
 
 import { LocalFileStorage } from './storage/local-file-storage.js';
@@ -42,6 +46,7 @@ const serviceProviders = [
   provide(VisitService, 'visits'),
   provide(ToothService, 'teeth'),
   provide(ExpenseService, 'expenses'),
+  provide(FamilyMemberService, 'familyMembers'),
   provide(AttachmentService, 'attachments'),
   provide(DashboardService, 'dashboard'),
   provide(ExportService, 'exports'),
@@ -67,8 +72,12 @@ export class ServicesModule implements OnModuleInit, OnApplicationShutdown {
             new Database({
               uri: env.MONGODB_URI,
               onConnected: () => logger.log('Connected to MongoDB'),
-              onConnectionError: () =>
-                logger.warn('MongoDB is not reachable. Start it with "pnpm db:up". Retrying.'),
+              onConnectionError: (error) =>
+                logger.warn(
+                  error instanceof OldRecordsError
+                    ? error.message
+                    : 'MongoDB is not reachable. Start it with "pnpm db:up". Retrying.',
+                ),
             }),
         },
         {
@@ -82,9 +91,33 @@ export class ServicesModule implements OnModuleInit, OnApplicationShutdown {
           useFactory: (database: Database) =>
             new FileService(database.repositories, new LocalFileStorage(env.ATTACHMENTS_DIR)),
         },
+        {
+          provide: FamilyService,
+          inject: [Database],
+          useFactory: (database: Database) =>
+            new FamilyService(
+              database.repositories,
+              database,
+              env.LOCAL_OWNER_EMAIL === undefined
+                ? undefined
+                : { email: env.LOCAL_OWNER_EMAIL, familyId: env.LOCAL_OWNER_ID },
+            ),
+        },
+        {
+          provide: UserService,
+          inject: [Database, FamilyService],
+          useFactory: (database: Database, families: FamilyService) =>
+            new UserService(database.repositories, families, database),
+        },
+        {
+          provide: SessionService,
+          inject: [Database],
+          useFactory: (database: Database) =>
+            new SessionService(database.repositories, { now: () => new Date() }),
+        },
         ...serviceProviders,
       ],
-      exports: [...serviceProviders, FileService],
+      exports: [...serviceProviders, FileService, UserService, SessionService, FamilyService],
     };
   }
 

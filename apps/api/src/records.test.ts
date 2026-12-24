@@ -19,6 +19,8 @@ import {
   expensePageSchema,
   expenseSchema,
   expenseSummarySchema,
+  familyMemberSchema,
+  familySchema,
   problemSchema,
   toothHistorySchema,
   toothOverviewSchema,
@@ -27,9 +29,10 @@ import {
 } from '@toothwallet/shared';
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ZodType } from 'zod';
 
+import { AUTH_ENV, fakeGoogle, signIn } from './auth/google-tokens.test-support.js';
 import { createApp } from './create-app.js';
 
 const UNKNOWN_ID = 'ffffffffffffffffffffffff';
@@ -39,24 +42,32 @@ describe('REST API records', () => {
   let app: NestExpressApplication;
   /** A second connection, to prepare data that has no endpoint yet. */
   let database: Database;
-  let owner: string;
+  let familyId: string;
+  /** The profile of the person who is signed in. */
+  let self: string;
   let directory: string;
+  let authorization: string;
 
   beforeAll(async () => {
     replicaSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     directory = await mkdtemp(join(tmpdir(), 'toothwallet-'));
     const env = parseEnv(apiEnvSchema, {
+      ...AUTH_ENV,
       ATTACHMENTS_DIR: directory,
       MONGODB_URI: replicaSet.getUri('toothwallet-test'),
       LOG_LEVEL: 'silent',
+      LOCAL_OWNER_EMAIL: 'ann@example.com',
     });
-    owner = env.LOCAL_OWNER_ID;
+    familyId = env.LOCAL_OWNER_ID;
     database = new Database({ uri: env.MONGODB_URI });
     await database.open();
     await database.syncIndexes();
-    app = await createApp(env);
+    app = await createApp(env, fakeGoogle());
     await app.init();
+    authorization = '';
     await vi.waitFor(() => call('GET', '/health', undefined, 200), 10_000);
+    authorization = await signIn(app);
+    self = await database.ownProfile(familyId);
   });
 
   afterAll(async () => {
@@ -67,18 +78,18 @@ describe('REST API records', () => {
   });
 
   beforeEach(async () => {
-    await database.deleteAllRecords(owner);
-    await rm(join(directory, owner), { recursive: true, force: true });
+    await database.deleteAllRecords(familyId);
+    await rm(join(directory, familyId), { recursive: true, force: true });
   });
 
   async function call(method: string, path: string, body: unknown, status: number) {
     const verb = method.toLowerCase() as 'get' | 'post' | 'patch' | 'delete';
     const agent = request(app.getHttpServer());
     const response = await agent[verb](`/api/v1${path}`)
-      .set('Host', 'localhost:3000')
+      .set({ Host: 'localhost:3000', Authorization: authorization })
       .send(body as object | undefined);
     expect(response.status, `${method} ${path}: ${response.text}`).toBe(status);
-    expect(response.text ?? '').not.toMatch(/ownerId|storageKey|"_id"/);
+    expect(response.text ?? '').not.toMatch(/familyId|storageKey|"_id"/);
     return response;
   }
 
@@ -101,17 +112,26 @@ describe('REST API records', () => {
 
   const createClinic = (name = 'SmileClinic') => ok(clinicSchema, 'POST', '/clinics', { name });
   const createVisit = (fields: object = {}) =>
-    ok(visitDetailSchema, 'POST', '/visits', { visitDate: '2026-12-01', ...fields });
+    ok(visitDetailSchema, 'POST', '/visits', {
+      familyMemberId: self,
+      visitDate: '2026-12-01',
+      ...fields,
+    });
   const createExpense = (fields: Partial<CreateExpenseInput> = {}) =>
     ok(expenseSchema, 'POST', '/expenses', {
+      ...(!fields.visitId && { familyMemberId: self }),
       paymentDate: '2026-12-01',
       amount: '100',
       currency: 'EUR',
       category: 'crown',
       ...fields,
     });
-  const createFile = (fields: { visitId?: string; expenseId?: string }, storageKey = 'key') =>
-    database.repositories.attachments.create(owner, {
+  const createFile = (
+    fields: { familyMemberId?: string; visitId?: string; expenseId?: string },
+    storageKey = 'key',
+  ) =>
+    database.repositories.attachments.create(familyId, {
+      familyMemberId: self,
       kind: 'xray',
       visitId: null,
       expenseId: null,
@@ -307,13 +327,18 @@ describe('REST API records', () => {
       expect(await fails(400, 'POST', '/visits', { userId: 'x' })).toEqual({
         code: 'VALIDATION_ERROR',
         detail: 'One or more fields are invalid.',
-        fields: ['visitDate REQUIRED', 'userId INVALID_VALUE'],
+        fields: ['familyMemberId REQUIRED', 'visitDate REQUIRED', 'userId INVALID_VALUE'],
       });
-      expect((await fails(400, 'POST', '/visits', { visitDate: '2999-01-01' })).fields).toEqual([
-        'visitDate DATE_IN_FUTURE',
-      ]);
       expect(
-        await fails(422, 'POST', '/visits', { visitDate: '2026-12-01', clinicId: UNKNOWN_ID }),
+        (await fails(400, 'POST', '/visits', { familyMemberId: self, visitDate: '2999-01-01' }))
+          .fields,
+      ).toEqual(['visitDate DATE_IN_FUTURE']);
+      expect(
+        await fails(422, 'POST', '/visits', {
+          familyMemberId: self,
+          visitDate: '2026-12-01',
+          clinicId: UNKNOWN_ID,
+        }),
       ).toMatchObject({ code: 'REFERENCE_NOT_FOUND', fields: ['clinicId NOT_FOUND'] });
       expect((await fails(400, 'GET', '/visits?toothNumber=19')).fields).toEqual([
         'toothNumber INVALID_TOOTH',
@@ -354,7 +379,7 @@ describe('REST API records', () => {
       });
       await createVisit({ treatments: [{ type: 'crown', toothNumbers: [16] }] });
 
-      expect((await ok(toothOverviewSchema, 'GET', '/teeth')).items).toEqual([
+      expect((await ok(toothOverviewSchema, 'GET', `/teeth?memberId=${self}`)).items).toEqual([
         {
           toothNumber: 16,
           name: 'upper right first molar',
@@ -369,13 +394,15 @@ describe('REST API records', () => {
         },
       ]);
 
-      const history = await ok(toothHistorySchema, 'GET', '/teeth/16/history');
+      const history = await ok(toothHistorySchema, 'GET', `/teeth/16/history?memberId=${self}`);
       expect(history).toMatchObject({ toothNumber: 16, totalItems: 2 });
       expect(history.items.map(({ treatments }) => treatments.map(({ type }) => type))).toEqual([
         ['crown'],
         ['root_canal'],
       ]);
-      expect((await fails(400, 'GET', '/teeth/19/history')).fields).toEqual([' INVALID_TOOTH']);
+      expect((await fails(400, 'GET', `/teeth/19/history?memberId=${self}`)).fields).toEqual([
+        ' INVALID_TOOTH',
+      ]);
     });
   });
 
@@ -420,6 +447,7 @@ describe('REST API records', () => {
 
     it('rejects invalid amounts, dates and links', async () => {
       const valid = {
+        familyMemberId: self,
         paymentDate: '2026-12-01',
         amount: '10.55',
         currency: 'EUR',
@@ -447,6 +475,8 @@ describe('REST API records', () => {
       await createExpense({ amount: '1200', currency: 'JPY', paymentDate: '2026-11-05' });
       await createExpense({ amount: '1.125', currency: 'KWD' });
 
+      const { member: person } = await createVisit();
+      const member = { member: person };
       expect(await ok(expenseSummarySchema, 'GET', '/expenses/summary')).toEqual({
         totalsByCurrency: [
           { currency: 'EUR', total: '5.30', count: 3 },
@@ -458,6 +488,11 @@ describe('REST API records', () => {
           { currency: 'EUR', category: 'crown', total: '0.30', count: 2 },
           { currency: 'JPY', category: 'crown', total: '1200', count: 1 },
           { currency: 'KWD', category: 'crown', total: '1.125', count: 1 },
+        ],
+        byMember: [
+          { ...member, currency: 'EUR', total: '5.30', count: 3 },
+          { ...member, currency: 'JPY', total: '1200', count: 1 },
+          { ...member, currency: 'KWD', total: '1.125', count: 1 },
         ],
         byMonth: {
           months: ['2026-10', '2026-11', '2026-12'],
@@ -493,8 +528,10 @@ describe('REST API records', () => {
     ) {
       const upload = request(app.getHttpServer())
         .post('/api/v1/attachments')
-        .set('Host', 'localhost:3000');
-      for (const [name, value] of Object.entries(fields)) void upload.field(name, value);
+        .set({ Host: 'localhost:3000', Authorization: authorization });
+      const isLinked = fields.visitId ?? fields.expenseId;
+      const all = { ...(!isLinked && { familyMemberId: self }), ...fields };
+      for (const [name, value] of Object.entries(all)) void upload.field(name, value);
       return upload.attach('file', content, file);
     }
 
@@ -507,7 +544,7 @@ describe('REST API records', () => {
       return [response.status, code, ...(errors ?? []).map((error) => error.path)];
     }
 
-    const storedFiles = () => readdir(join(directory, owner)).catch(() => []);
+    const storedFiles = () => readdir(join(directory, familyId)).catch(() => []);
 
     it('ATT-1: uploads, opens, downloads and deletes a file', async () => {
       const visit = await createVisit();
@@ -585,8 +622,9 @@ describe('REST API records', () => {
 
       const empty = request(app.getHttpServer())
         .post('/api/v1/attachments')
-        .set('Host', 'localhost:3000')
-        .field('kind', 'photo');
+        .set({ Host: 'localhost:3000', Authorization: authorization })
+        .field('kind', 'photo')
+        .field('familyMemberId', self);
       expect(await refused(empty)).toEqual([400, 'VALIDATION_ERROR', 'file']);
       expect(await refused(send({ kind: 'photo' }, Buffer.alloc(0)))).toEqual([
         400,
@@ -693,7 +731,7 @@ describe('REST API records', () => {
       await createExpense({ paymentDate: '2026-06-01', amount: '5' });
       await createVisit({ visitDate: '2026-01-01' });
 
-      const path = '/exports/dental-history?format=json';
+      const path = `/exports/dental-history?memberId=${self}&format=json`;
       const short = await ok(dentalHistoryExportSchema, 'GET', `${path}&includeExpenses=false`);
       expect(short.visits.map(({ visitDate }) => visitDate)).toEqual(['2026-01-01', '2026-06-30']);
       expect(short.visits[1]).toMatchObject({ notes: null, expenses: null });
@@ -724,7 +762,7 @@ describe('REST API records', () => {
       await createFile({ visitId: visit.id }, 'a');
       await createFile({ expenseId: linked.id }, 'b');
       await createFile({ expenseId: other.id }, 'c');
-      const path = '/exports/dental-history?format=json';
+      const path = `/exports/dental-history?memberId=${self}&format=json`;
 
       const full = await ok(dentalHistoryExportSchema, 'GET', path);
       expect(full.visits[0]?.files).toHaveLength(2);
@@ -736,7 +774,12 @@ describe('REST API records', () => {
 
     it('PDF-1: is a PDF unless JSON is requested', async () => {
       await createVisit();
-      const response = await call('GET', '/exports/dental-history?name=Sam', undefined, 200);
+      const response = await call(
+        'GET',
+        `/exports/dental-history?memberId=${self}&name=Sam`,
+        undefined,
+        200,
+      );
 
       expect(response.headers).toMatchObject({
         'content-type': 'application/pdf',
@@ -746,12 +789,21 @@ describe('REST API records', () => {
         ),
       });
       expect((response.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
-      const { fields } = await fails(400, 'GET', '/exports/dental-history?format=docx');
+      const { fields } = await fails(
+        400,
+        'GET',
+        `/exports/dental-history?memberId=${self}&format=docx`,
+      );
       expect(fields).toEqual(['format INVALID_VALUE']);
     });
 
     it('downloads JSON as a file', async () => {
-      const response = await call('GET', '/exports/dental-history?format=json', undefined, 200);
+      const response = await call(
+        'GET',
+        `/exports/dental-history?memberId=${self}&format=json`,
+        undefined,
+        200,
+      );
 
       expect(response.headers['content-disposition']).toMatch(
         /^attachment; filename=toothwallet-history-\d{4}-\d\d-\d\d\.json$/,
@@ -767,10 +819,349 @@ describe('REST API records', () => {
       }
       const response = await request(app.getHttpServer())
         .post('/api/v1/clinics')
-        .set({ Host: 'localhost:3000', 'Content-Type': 'application/json' })
+        .set({
+          Host: 'localhost:3000',
+          Authorization: authorization,
+          'Content-Type': 'application/json',
+        })
         .send('{"name":');
       expect(response.status).toBe(400);
       expect(problemSchema.parse(response.body).code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('family members', () => {
+    let tom: string;
+
+    beforeEach(async () => {
+      const member = await ok(familyMemberSchema, 'POST', '/families/me/members', {
+        firstName: 'Tom',
+        relationship: 'child',
+      });
+      tom = member.id;
+    });
+    afterEach(() => database.models.FamilyMember.deleteMany({ relationship: { $eq: 'child' } }));
+
+    const archiveTom = () => call('DELETE', `/families/me/members/${tom}`, undefined, 204);
+    const TOM = { firstName: 'Tom', lastName: null, isArchived: false };
+
+    it('FAM-10: every record names its member, and only an own member is accepted', async () => {
+      const visit = await createVisit({ familyMemberId: tom.toUpperCase() });
+      expect(visit.member).toEqual({ id: tom, ...TOM });
+      expect((await createExpense({ familyMemberId: tom })).member).toEqual({ id: tom, ...TOM });
+      const file = await createFile({ familyMemberId: tom });
+      expect((await ok(attachmentSchema, 'GET', `/attachments/${file.id}`)).member.id).toBe(tom);
+
+      const unknown = { familyMemberId: UNKNOWN_ID };
+      const paid = { paymentDate: '2026-12-01', amount: '1', currency: 'EUR', category: 'crown' };
+      for (const [path, body] of [
+        ['/visits', { visitDate: '2026-12-01' }],
+        ['/expenses', paid],
+      ] as const) {
+        expect((await fails(400, 'POST', path, body)).fields).toEqual(['familyMemberId REQUIRED']);
+        expect(await fails(422, 'POST', path, { ...body, ...unknown })).toMatchObject({
+          code: 'REFERENCE_NOT_FOUND',
+          fields: ['familyMemberId NOT_FOUND'],
+        });
+      }
+      const change = await fails(422, 'PATCH', `/visits/${visit.id}`, unknown);
+      expect(change.fields).toEqual(['familyMemberId NOT_FOUND']);
+    });
+
+    it('FAM-11: linked expenses and files have the member of what they are linked to', async () => {
+      const visit = await createVisit({ familyMemberId: tom });
+      const expense = await createExpense({ visitId: visit.id });
+      expect(expense.member.id).toBe(tom);
+
+      const other = { visitId: visit.id, familyMemberId: self };
+      const paid = { paymentDate: '2026-12-01', amount: '1', currency: 'EUR', category: 'crown' };
+      const wrong = ['familyMemberId INVALID_VALUE'];
+      expect((await fails(400, 'POST', '/expenses', { ...paid, ...other })).fields).toEqual(wrong);
+      const path = `/expenses/${expense.id}`;
+      expect((await fails(400, 'PATCH', path, { familyMemberId: self })).fields).toEqual(wrong);
+
+      // Linking brings the member along, for the files of the expense too. Unlinking keeps it.
+      const mine = await createExpense();
+      const receipt = await createFile({ expenseId: mine.id });
+      const memberOfReceipt = async () =>
+        (await ok(attachmentSchema, 'GET', `/attachments/${receipt.id}`)).member.id;
+      expect(mine.member.id).toBe(self);
+      await ok(expenseSchema, 'PATCH', `/expenses/${mine.id}`, { visitId: visit.id });
+      expect(await memberOfReceipt()).toBe(tom);
+      const unlinked = await ok(expenseSchema, 'PATCH', `/expenses/${mine.id}`, { visitId: null });
+      expect([unlinked.member.id, await memberOfReceipt()]).toEqual([tom, tom]);
+    });
+
+    it('moves a visit with its expenses and files, and nothing else', async () => {
+      const visit = await createVisit();
+      const expense = await createExpense({ visitId: visit.id });
+      await createFile({ visitId: visit.id }, 'a');
+      await createFile({ expenseId: expense.id }, 'b');
+      await createVisit();
+      await createExpense();
+
+      const moved = await ok(visitDetailSchema, 'PATCH', `/visits/${visit.id}`, {
+        familyMemberId: tom,
+      });
+      const { expenses, attachments, ...rest } = moved;
+      expect([rest, ...expenses, ...attachments].map(({ member }) => member.id)).toEqual(
+        Array(4).fill(tom),
+      );
+      expect((await ok(visitPageSchema, 'GET', `/visits?memberId=${self}`)).totalItems).toBe(1);
+      expect((await ok(expensePageSchema, 'GET', `/expenses?memberId=${self}`)).totalItems).toBe(1);
+    });
+
+    it('FAM-12, FAM-13: lists and totals for the family or one member, teeth only for one', async () => {
+      const treatments = [{ type: 'filling', toothNumbers: [16] }];
+      const mine = await createVisit({ treatments });
+      const toms = await createVisit({ treatments, familyMemberId: tom, notes: 'Tom only' });
+      await createExpense({ visitId: mine.id, amount: '1' });
+      await createExpense({ visitId: toms.id, amount: '20' });
+      await createExpense({ familyMemberId: tom, amount: '300' });
+
+      const total = async (query: string) => {
+        const summary = await ok(expenseSummarySchema, 'GET', `/expenses/summary${query}`);
+        return summary.totalsByCurrency[0]?.total;
+      };
+      const query = `?memberId=${tom}`;
+      expect([await total(''), await total(query), await total(`?memberId=${self}`)]).toEqual([
+        '321.00',
+        '320.00',
+        '1.00',
+      ]);
+      expect((await ok(visitPageSchema, 'GET', '/visits')).totalItems).toBe(2);
+      expect((await ok(visitPageSchema, 'GET', `/visits${query}`)).items[0]?.id).toBe(toms.id);
+      expect((await ok(dashboardSchema, 'GET', `/dashboard${query}`)).visitCount).toBe(1);
+      expect((await ok(visitPageSchema, 'GET', `/visits?memberId=${UNKNOWN_ID}`)).items).toEqual(
+        [],
+      );
+
+      expect((await fails(400, 'GET', '/teeth')).fields).toEqual(['memberId REQUIRED']);
+      expect((await fails(400, 'GET', '/teeth/16/history')).fields).toEqual(['memberId REQUIRED']);
+      const { items } = await ok(toothOverviewSchema, 'GET', `/teeth${query}`);
+      expect(items).toMatchObject([{ toothNumber: 16, treatmentCount: 1 }]);
+      const history = await ok(toothHistorySchema, 'GET', `/teeth/16/history${query}`);
+      expect(history.items.map(({ visitId }) => visitId)).toEqual([toms.id]);
+
+      const path = '/exports/dental-history?format=json&includeNotes=true';
+      expect((await fails(400, 'GET', path)).fields).toEqual(['memberId REQUIRED']);
+      const exported = await ok(dentalHistoryExportSchema, 'GET', `${path}&memberId=${tom}`);
+      expect(exported.member).toEqual({ firstName: 'Tom', lastName: null });
+      expect(exported.visits.map(({ notes }) => notes)).toEqual(['Tom only']);
+      expect(exported.totalsByCurrency).toMatchObject([{ total: '320.00' }]);
+      await fails(404, 'GET', `${path}&memberId=${UNKNOWN_ID}`);
+    });
+
+    it('FAM-14: totals per member, currency and year add up exactly, archived ones included', async () => {
+      const today = new Date();
+      const year = today.getFullYear();
+      const mine = await createVisit({ visitDate: `${year}-01-01` });
+      const toms = await createVisit({ visitDate: '2020-05-05', familyMemberId: tom });
+      const pay = (fields: object) => createExpense({ paymentDate: `${year}-01-01`, ...fields });
+      await pay({ visitId: mine.id, amount: '0.10' });
+      await pay({ amount: '0.20' });
+      await pay({ visitId: toms.id, amount: '0.30' });
+      await pay({ familyMemberId: tom, amount: '1200', currency: 'JPY' });
+      await pay({ familyMemberId: tom, amount: '1000.05', paymentDate: '2020-05-05' });
+      await archiveTom();
+
+      const me = expect.objectContaining({ id: self, isArchived: false }) as object;
+      const him = expect.objectContaining({ id: tom, isArchived: true }) as object;
+      const all = await ok(dashboardSchema, 'GET', '/dashboard');
+      expect(all.totalsByCurrency).toEqual([
+        { currency: 'EUR', total: '1000.65', count: 4 },
+        { currency: 'JPY', total: '1200', count: 1 },
+      ]);
+      expect(all.byMember).toEqual([
+        { member: me, currency: 'EUR', total: '0.30', count: 2 },
+        { member: him, currency: 'EUR', total: '1000.35', count: 2 },
+        { member: him, currency: 'JPY', total: '1200', count: 1 },
+      ]);
+      expect(all.currentYear).toEqual({
+        year,
+        totalsByCurrency: [
+          { currency: 'EUR', total: '0.60', count: 3 },
+          { currency: 'JPY', total: '1200', count: 1 },
+        ],
+      });
+
+      const his = await ok(dashboardSchema, 'GET', `/dashboard?memberId=${tom}`);
+      expect(his.byMember).toEqual(all.byMember.slice(1));
+      expect(his.currentYear.totalsByCurrency[0]).toMatchObject({ total: '0.30', count: 1 });
+      expect(his).toMatchObject({ visitCount: 1, recentActivity: [{}, {}, {}] });
+
+      const period = await ok(dashboardSchema, 'GET', '/dashboard?from=2020-01-01&to=2020-12-31');
+      expect(period).toMatchObject({
+        visitCount: 1,
+        totalsByCurrency: [{ currency: 'EUR', total: '1000.05', count: 1 }],
+        byMember: [{ member: him, total: '1000.05' }],
+      });
+      expect(period.recentActivity.map(({ date }) => date)).toEqual(['2020-05-05', '2020-05-05']);
+      const { months, series } = period.monthlySpending;
+      expect([months.length, months[0], series[0]?.totals[4]]).toEqual([12, '2020-01', '1000.05']);
+      // The current year is what it is, whatever the period.
+      expect(period.currentYear).toEqual(all.currentYear);
+
+      const wrong = await fails(400, 'GET', '/dashboard?from=2020-02-01&to=2020-01-01');
+      expect(wrong.fields).toEqual(['to INVALID_VALUE']);
+      const both = await ok(expenseSummarySchema, 'GET', '/expenses/summary?currency=EUR');
+      expect(both.byMember).toEqual(all.byMember.slice(0, 2));
+    });
+
+    it('FAM-18: records a baby tooth, with its own name everywhere', async () => {
+      const visit = await createVisit({
+        familyMemberId: tom,
+        treatments: [{ type: 'filling', toothNumbers: [55, 16] }],
+      });
+      expect(visit.treatments[0]?.toothNumbers).toEqual([16, 55]);
+      const name = 'upper right second baby molar';
+      const query = `memberId=${tom}`;
+      expect((await ok(toothOverviewSchema, 'GET', `/teeth?${query}`)).items).toMatchObject([
+        { toothNumber: 16, name: 'upper right first molar' },
+        { toothNumber: 55, name },
+      ]);
+      const history = await ok(toothHistorySchema, 'GET', `/teeth/55/history?${query}`);
+      expect(history).toMatchObject({ toothNumber: 55, name, totalItems: 1 });
+      expect((await ok(visitPageSchema, 'GET', '/visits?toothNumber=55')).totalItems).toBe(1);
+      const pdf = await call('GET', `/exports/dental-history?${query}`, undefined, 200);
+      expect(pdf.headers['content-type']).toBe('application/pdf');
+      const json = await ok(
+        dentalHistoryExportSchema,
+        'GET',
+        `/exports/dental-history?format=json&${query}`,
+      );
+      expect(json.teeth.map((tooth) => tooth.name)).toContain(name);
+
+      const wrong = { familyMemberId: tom, visitDate: '2026-12-01' };
+      const treatments = [{ type: 'filling', toothNumbers: [56] }];
+      expect((await fails(400, 'POST', '/visits', { ...wrong, treatments })).fields).toEqual([
+        'treatments.0.toothNumbers.0 INVALID_TOOTH',
+      ]);
+    });
+
+    it('FAM-6, FAM-8: an archived member keeps everything and gets nothing new', async () => {
+      const visit = await createVisit({ familyMemberId: tom });
+      const expense = await createExpense({ visitId: visit.id });
+      const mine = await createExpense();
+      await archiveTom();
+
+      const path = `/visits/${visit.id}`;
+      expect((await ok(visitDetailSchema, 'GET', path)).member.isArchived).toBe(true);
+      expect((await ok(visitPageSchema, 'GET', `/visits?memberId=${tom}`)).totalItems).toBe(1);
+      const { totalsByCurrency } = await ok(dashboardSchema, 'GET', '/dashboard');
+      expect(totalsByCurrency).toMatchObject([{ total: '200.00' }]);
+
+      const paid = { paymentDate: '2026-12-01', amount: '1', currency: 'EUR', category: 'crown' };
+      for (const [method, address, body] of [
+        ['POST', '/visits', { visitDate: '2026-12-01', familyMemberId: tom }],
+        ['POST', '/expenses', { ...paid, familyMemberId: tom }],
+        ['POST', '/expenses', { ...paid, visitId: visit.id }],
+        ['PATCH', `/expenses/${mine.id}`, { familyMemberId: tom }],
+        ['PATCH', `/expenses/${mine.id}`, { visitId: visit.id }],
+      ] as const) {
+        expect((await fails(409, method, address, body)).code).toBe('MEMBER_ARCHIVED');
+      }
+
+      // Corrections still work, also when a form sends the unchanged member along.
+      const change = { notes: 'Corrected', familyMemberId: tom };
+      expect((await ok(visitDetailSchema, 'PATCH', path, change)).notes).toBe('Corrected');
+      await ok(expenseSchema, 'PATCH', `/expenses/${expense.id}`, { amount: '5' });
+      await call('DELETE', path, undefined, 204);
+      expect((await ok(expenseSchema, 'GET', `/expenses/${expense.id}`)).member.id).toBe(tom);
+    });
+  });
+
+  describe('S8: access', () => {
+    const PUBLIC = ['GET /health', 'POST /auth/google', 'POST /auth/refresh', 'POST /auth/logout'];
+
+    async function endpoints(): Promise<[string, string][]> {
+      const response = await request(app.getHttpServer())
+        .get('/api/docs-json')
+        .set('Host', 'localhost:3000');
+      const { paths } = response.body as { paths: Record<string, object> };
+      return Object.entries(paths).flatMap(([path, methods]) =>
+        Object.keys(methods).map((method): [string, string] => [
+          method,
+          path.replace('{toothNumber}', '16').replace('{id}', UNKNOWN_ID),
+        ]),
+      );
+    }
+
+    it('every endpoint needs an access token, except four', async () => {
+      const open: string[] = [];
+      for (const [method, path] of await endpoints()) {
+        const agent = request(app.getHttpServer());
+        const response = await agent[method as 'get'](path).set('Host', 'localhost:3000');
+        const { code } = response.body as { code?: string };
+        if (code !== 'UNAUTHENTICATED') open.push(`${method.toUpperCase()} ${path.slice(7)}`);
+      }
+      // Refresh answers UNAUTHENTICATED too, but only after its own check of the Origin.
+      expect(open.sort()).toEqual([...PUBLIC].sort());
+    });
+
+    it('FAM-15: another family sees and changes nothing', async () => {
+      const visit = await createVisit({ notes: 'secret' });
+      const clinic = await createClinic();
+      const expense = await createExpense({ visitId: visit.id });
+      const file = await createFile({ visitId: visit.id });
+      const mine = authorization;
+      try {
+        authorization = await signIn(app, { sub: '222', email: 'ben@example.com' });
+        for (const path of ['/visits', '/expenses', '/clinics', '/attachments']) {
+          const list = (await call('GET', path, undefined, 200)).body as { totalItems: number };
+          expect(list.totalItems, path).toBe(0);
+        }
+        expect((await call('GET', '/dashboard', undefined, 200)).body).toMatchObject({
+          visitCount: 0,
+          totalsByCurrency: [],
+          byMember: [],
+          currentYear: { totalsByCurrency: [] },
+        });
+        const total = await call('GET', `/dashboard?memberId=${self}`, undefined, 200);
+        expect(total.body).toMatchObject({ visitCount: 0, byMember: [], recentActivity: [] });
+        const history = `/exports/dental-history?memberId=${self}&format=json&includeNotes=true`;
+        await fails(404, 'GET', history);
+        for (const list of [
+          '/visits',
+          '/expenses',
+          '/attachments',
+          '/teeth',
+          '/teeth/16/history',
+        ]) {
+          const { body } = await call('GET', `${list}?memberId=${self}`, undefined, 200);
+          expect((body as { items: unknown[] }).items, list).toEqual([]);
+        }
+        for (const path of [
+          `/visits/${visit.id}`,
+          `/clinics/${clinic.id}`,
+          `/expenses/${expense.id}`,
+          `/attachments/${file.id}`,
+        ]) {
+          await fails(404, 'GET', path);
+          await fails(404, 'PATCH', path, {});
+          await fails(404, 'DELETE', path);
+        }
+        await fails(404, 'GET', `/attachments/${file.id}/content`);
+        const { members } = await ok(familySchema, 'GET', '/families/me');
+        const own = { familyMemberId: members[0]!.id };
+        const paid = { paymentDate: '2026-12-01', amount: '1', currency: 'EUR', category: 'crown' };
+        const visitDate = '2026-12-01';
+        for (const [path, body, field] of [
+          ['/visits', { visitDate, familyMemberId: self }, 'familyMemberId'],
+          ['/visits', { visitDate, ...own, clinicId: clinic.id }, 'clinicId'],
+          ['/expenses', { ...paid, familyMemberId: self }, 'familyMemberId'],
+          ['/expenses', { ...paid, visitId: visit.id }, 'visitId'],
+        ] as const) {
+          expect((await fails(422, 'POST', path, body)).fields).toEqual([`${field} NOT_FOUND`]);
+        }
+        const theirs = await ok(visitDetailSchema, 'POST', '/visits', { visitDate, ...own });
+        const change = await fails(422, 'PATCH', `/visits/${theirs.id}`, { familyMemberId: self });
+        expect(change.fields).toEqual(['familyMemberId NOT_FOUND']);
+        await call('DELETE', `/visits/${theirs.id}`, undefined, 204);
+      } finally {
+        authorization = mine;
+      }
+      expect((await ok(visitDetailSchema, 'GET', `/visits/${visit.id}`)).notes).toBe('secret');
     });
   });
 
@@ -793,9 +1184,21 @@ describe('REST API records', () => {
         'GET /attachments',
         'GET /attachments/{id}',
         'POST /attachments',
+        'POST /auth/google',
+        'POST /auth/logout',
+        'POST /auth/refresh',
         'DELETE /attachments/{id}',
         'GET /attachments/{id}/content',
         'PATCH /attachments/{id}',
+        'GET /auth/me',
+        'GET /families/me',
+        'PATCH /families/me',
+        'GET /families/me/members',
+        'POST /families/me/members',
+        'GET /families/me/members/{id}',
+        'PATCH /families/me/members/{id}',
+        'DELETE /families/me/members/{id}',
+        'POST /families/me/members/{id}/restore',
         'GET /clinics',
         'POST /clinics',
         'DELETE /clinics/{id}',
@@ -823,7 +1226,13 @@ describe('REST API records', () => {
     expect(paths['/api/v1/visits']?.get?.parameters?.map(({ name }) => name)).toContain(
       'treatmentType',
     );
+    const withoutBody = [
+      '/api/v1/auth/refresh',
+      '/api/v1/auth/logout',
+      '/api/v1/families/me/members/{id}/restore',
+    ];
     for (const [path, methods] of Object.entries(paths)) {
+      if (withoutBody.includes(path)) continue;
       for (const method of ['post', 'patch']) {
         if (methods[method]) expect(methods[method].requestBody, path).toBeDefined();
       }

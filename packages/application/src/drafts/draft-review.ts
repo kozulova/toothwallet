@@ -1,4 +1,10 @@
-import { type Clinic, comparableName, normalizeAmount, toothName } from '@toothwallet/domain';
+import {
+  type Clinic,
+  comparableName,
+  type FamilyMember,
+  normalizeAmount,
+  toothName,
+} from '@toothwallet/domain';
 import type {
   CreateClinicInput,
   CreateExpenseInput,
@@ -25,14 +31,14 @@ export class DraftReview {
   constructor(private readonly repositories: Repositories) {}
 
   async describe(
-    ownerId: string,
+    familyId: string,
     { type, payload }: DraftContent,
   ): Promise<{ preview: DraftPreview; warnings: DraftWarning[] }> {
     switch (type) {
       case 'create_visit':
-        return this.describeVisit(ownerId, payload);
+        return this.describeVisit(familyId, payload);
       case 'create_expense':
-        return this.describeExpense(ownerId, payload);
+        return this.describeExpense(familyId, payload);
       case 'create_clinic':
         return {
           preview: {
@@ -42,7 +48,7 @@ export class DraftReview {
             phone: payload.phone ?? null,
             notes: payload.notes ?? null,
           },
-          warnings: await this.similarClinics(ownerId, payload.name),
+          warnings: await this.similarClinics(familyId, payload.name),
         };
     }
   }
@@ -51,8 +57,8 @@ export class DraftReview {
    * Finds an existing clinic by name, ignoring case, spaces and punctuation. Without exactly one
    * match, it returns a warning: a clinic is never guessed and never created here.
    */
-  async findClinic(ownerId: string, name: string): Promise<string | DraftWarning> {
-    const clinics = await this.clinics(ownerId);
+  async findClinic(familyId: string, name: string): Promise<string | DraftWarning> {
+    const clinics = await this.clinics(familyId);
     const matches = clinics.filter(
       (clinic) => comparableName(clinic.name) === comparableName(name),
     );
@@ -76,11 +82,51 @@ export class DraftReview {
     };
   }
 
+  /**
+   * Finds out whom a record is about. If that is not certain, it returns a warning that lists
+   * everyone. Without a name, only a family of one leaves no doubt.
+   */
+  async findMember(familyId: string, name: string | undefined): Promise<string | DraftWarning> {
+    const members = await this.repositories.familyMembers.list(familyId, { archived: false });
+    const wanted = name === undefined ? undefined : comparableName(name);
+    const matches =
+      wanted === undefined
+        ? members
+        : members.filter((member) =>
+            [member.firstName, nameOf(member)].some((known) => comparableName(known) === wanted),
+          );
+    if (matches.length === 1 && matches[0]) return matches[0].id;
+
+    const related = (matches.length > 0 ? matches : members).map((member) => ({
+      id: member.id,
+      name: nameOf(member),
+    }));
+    if (name !== undefined && matches.length === 0) {
+      return {
+        code: 'MEMBER_NOT_FOUND',
+        message:
+          'Nobody in the family has this name. Ask the user who is meant. New members can only ' +
+          'be added in the Toothwallet web app.',
+        related,
+      };
+    }
+    return {
+      code: 'MEMBER_UNCLEAR',
+      message: 'It is not clear who this is about. Ask the user, then use the familyMemberId.',
+      related,
+    };
+  }
+
+  private async member(familyId: string, id: string | undefined) {
+    const member = id ? await this.repositories.familyMembers.findById(familyId, id) : null;
+    return member && { id: member.id, name: nameOf(member) };
+  }
+
   private async describeVisit(
-    ownerId: string,
+    familyId: string,
     { visit = {}, newClinic, expenses = [] }: Incomplete<VisitDraft>,
   ) {
-    const { visitDate, clinicId, dentist, treatments = [], notes } = visit;
+    const { familyMemberId, visitDate, clinicId, dentist, treatments = [], notes } = visit;
     const warnings: DraftWarning[] = [];
     if (treatments.length === 0) {
       warnings.push({
@@ -89,16 +135,20 @@ export class DraftReview {
         related: [],
       });
     }
-    if (newClinic) warnings.push(...(await this.similarClinics(ownerId, newClinic.name)));
-    if (visitDate) warnings.push(...(await this.sameDayVisits(ownerId, visitDate)));
-    for (const expense of expenses) warnings.push(...(await this.sameExpenses(ownerId, expense)));
+    if (newClinic) warnings.push(...(await this.similarClinics(familyId, newClinic.name)));
+    if (visitDate)
+      warnings.push(...(await this.sameDayVisits(familyId, visitDate, familyMemberId)));
+    for (const expense of expenses) {
+      warnings.push(...(await this.sameExpenses(familyId, expense, familyMemberId)));
+    }
 
     const preview: DraftPreview = {
       type: 'visit',
+      member: await this.member(familyId, familyMemberId),
       visitDate: visitDate ?? null,
       clinic: newClinic?.name
         ? { id: null, name: newClinic.name, isNew: true }
-        : await this.clinic(ownerId, clinicId),
+        : await this.clinic(familyId, clinicId),
       dentist: dentist?.name ? { name: dentist.name, specialty: dentist.specialty ?? null } : null,
       treatments: treatments.map(({ type, description, toothNumbers = [] }) => ({
         type: type ?? null,
@@ -111,30 +161,32 @@ export class DraftReview {
     return { preview, warnings };
   }
 
-  private async describeExpense(ownerId: string, expense: Incomplete<CreateExpenseInput>) {
+  private async describeExpense(familyId: string, expense: Incomplete<CreateExpenseInput>) {
     const visit = expense.visitId
-      ? await this.repositories.visits.findById(ownerId, expense.visitId)
+      ? await this.repositories.visits.findById(familyId, expense.visitId)
       : null;
+    const familyMemberId = visit?.familyMemberId ?? expense.familyMemberId;
     const preview: DraftPreview = {
       type: 'expense',
+      member: await this.member(familyId, familyMemberId),
       ...toPreviewExpense(expense),
       visit: visit && { id: visit.id, visitDate: visit.visitDate },
-      clinic: await this.clinic(ownerId, visit ? visit.clinicId : expense.clinicId),
+      clinic: await this.clinic(familyId, visit ? visit.clinicId : expense.clinicId),
     };
-    return { preview, warnings: await this.sameExpenses(ownerId, expense) };
+    return { preview, warnings: await this.sameExpenses(familyId, expense, familyMemberId) };
   }
 
-  private async clinic(ownerId: string, id: string | null | undefined) {
-    const clinic = id ? await this.repositories.clinics.findById(ownerId, id) : null;
+  private async clinic(familyId: string, id: string | null | undefined) {
+    const clinic = id ? await this.repositories.clinics.findById(familyId, id) : null;
     return clinic && { ...toReference(clinic), isNew: false };
   }
 
-  private clinics(ownerId: string): Promise<Clinic[]> {
-    return all((page) => this.repositories.clinics.list(ownerId, {}, page));
+  private clinics(familyId: string): Promise<Clinic[]> {
+    return all((page) => this.repositories.clinics.list(familyId, {}, page));
   }
 
-  private async similarClinics(ownerId: string, name = ''): Promise<DraftWarning[]> {
-    const similar = (await this.clinics(ownerId)).filter(
+  private async similarClinics(familyId: string, name = ''): Promise<DraftWarning[]> {
+    const similar = (await this.clinics(familyId)).filter(
       (clinic) => comparableName(clinic.name) === comparableName(name),
     );
     if (similar.length === 0) return [];
@@ -147,10 +199,16 @@ export class DraftReview {
     ];
   }
 
-  private async sameDayVisits(ownerId: string, date: string): Promise<DraftWarning[]> {
+  private async sameDayVisits(
+    familyId: string,
+    date: string,
+    memberId: string | undefined,
+  ): Promise<DraftWarning[]> {
+    // Without a person, another one's visit would look like a duplicate.
+    if (!memberId) return [];
     const { items } = await this.repositories.visits.list(
-      ownerId,
-      { from: date, to: date },
+      familyId,
+      { memberId, from: date, to: date },
       { page: 1, pageSize: MAX_SUGGESTIONS },
     );
     if (items.length === 0) return [];
@@ -164,15 +222,16 @@ export class DraftReview {
   }
 
   private async sameExpenses(
-    ownerId: string,
+    familyId: string,
     { paymentDate, amount, currency }: Incomplete<CreateExpenseInput | VisitExpenseInput>,
+    memberId: string | undefined,
   ): Promise<DraftWarning[]> {
-    if (!paymentDate || !amount || !currency) return [];
+    if (!memberId || !paymentDate || !amount || !currency) return [];
     const exact = normalizeAmount(amount, currency);
     const sameDay = await all((page) =>
       this.repositories.expenses.list(
-        ownerId,
-        { from: paymentDate, to: paymentDate, currency },
+        familyId,
+        { memberId, from: paymentDate, to: paymentDate, currency },
         page,
       ),
     );
@@ -191,6 +250,9 @@ export class DraftReview {
 }
 
 const toReference = ({ id, name }: Clinic) => ({ id, name });
+
+const nameOf = ({ firstName, lastName }: FamilyMember): string =>
+  [firstName, lastName].filter(Boolean).join(' ');
 
 const overlaps = (a: string, b: string): boolean =>
   a !== '' && b !== '' && (a.includes(b) || b.includes(a));

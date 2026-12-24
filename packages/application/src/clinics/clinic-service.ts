@@ -19,36 +19,36 @@ export class ClinicService {
   ) {}
 
   async list(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     { search, page, pageSize }: ListClinicsQuery,
   ): Promise<PageOf<ClinicDto>> {
     const { items, totalItems } = await this.repositories.clinics.list(
-      ownerId,
+      familyId,
       { search },
       { page, pageSize },
     );
-    return { items: await this.views.clinics(ownerId, items), page, pageSize, totalItems };
+    return { items: await this.views.clinics(familyId, items), page, pageSize, totalItems };
   }
 
-  async get({ ownerId }: RequestContext, id: string): Promise<ClinicDto> {
-    const clinic = await this.repositories.clinics.findById(ownerId, id);
+  async get({ familyId }: RequestContext, id: string): Promise<ClinicDto> {
+    const clinic = await this.repositories.clinics.findById(familyId, id);
     if (!clinic) throw notFound('clinic');
-    return this.views.clinic(ownerId, clinic);
+    return this.views.clinic(familyId, clinic);
   }
 
-  async create({ ownerId, source }: RequestContext, input: CreateClinicInput): Promise<ClinicDto> {
-    const clinic = await this.repositories.clinics.create(ownerId, { ...input, source });
-    return this.views.clinic(ownerId, clinic);
+  async create({ familyId, source }: RequestContext, input: CreateClinicInput): Promise<ClinicDto> {
+    const clinic = await this.repositories.clinics.create(familyId, { ...input, source });
+    return this.views.clinic(familyId, clinic);
   }
 
   async update(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     id: string,
     changes: UpdateClinicInput,
   ): Promise<ClinicDto> {
-    const clinic = await this.repositories.clinics.update(ownerId, id, changes);
+    const clinic = await this.repositories.clinics.update(familyId, id, changes);
     if (!clinic) throw notFound('clinic');
-    return this.views.clinic(ownerId, clinic);
+    return this.views.clinic(familyId, clinic);
   }
 
   /**
@@ -68,6 +68,6 @@ export class ClinicService {
         `This clinic cannot be deleted. It is used by ${uses.join(' and ')}.`,
       );
     }
-    await this.repositories.clinics.delete(context.ownerId, id);
+    await this.repositories.clinics.delete(context.familyId, id);
   }
 }

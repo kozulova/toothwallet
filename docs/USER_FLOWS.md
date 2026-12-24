@@ -6,7 +6,10 @@ The main journeys, including what happens when something goes wrong. Screens are
 
 ```mermaid
 flowchart TD
-    A[Open Toothwallet] --> B{Any visits or expenses?}
+    A[Open Toothwallet] --> L{Signed in?}
+    L -->|No| M[Continue with Google]
+    L -->|Yes| B{Any visits or expenses?}
+    M --> B
     B -->|No| C[Welcome on Overview]
     B -->|Yes| D[Overview with data]
     C -->|Add first visit| E[Add visit]
@@ -17,7 +20,7 @@ flowchart TD
     H --> D
 ```
 
-There is no tour or setup. Currency, date format and theme have usable defaults.
+There is no registration: the first sign-in creates the account and the family. There is no tour or setup. Currency, date format and theme have usable defaults.
 
 ## 2. Add a visit
 
@@ -125,8 +128,9 @@ flowchart TD
 | Clinic, unused | "Delete SmileClinic? This cannot be undone." |
 | Clinic, in use | "SmileClinic can't be deleted. It is used by 3 visits and 1 expense." with "View visits" and "Close" |
 | File | "Delete receipt-december.pdf? This cannot be undone." |
+| Family member | "Archive Tom Novak? Nothing is deleted. You can restore this person at any time." |
 
-The sentence about linked items is omitted when there are none. There is no undo, so the dialog is the only safeguard and must be specific.
+The sentence about linked items is omitted when there are none. Nothing that is deleted can be brought back, so the dialog is the only safeguard and must be specific.
 
 If a record was already deleted elsewhere, for example in another tab, the user sees "This visit no longer exists" with a link back to the list.
 
@@ -151,6 +155,10 @@ The dialog states that files are listed but not included, and that the name is n
 | Situation | What the user sees |
 |---|---|
 | API not running | Banner: "Toothwallet can't reach its local server. Check that it is running." It disappears when the connection returns. Forms keep their content |
+| API not running when the app opens | "Toothwallet can't reach its server". The page continues by itself, and nobody has to sign in again |
+| Signed out for 7 days without use, or in another tab | The login page. After signing in, the page they were on |
+| Google sign-in fails | A sentence below the button that says what to do. No technical details |
+| Signing out fails | "You are still signed in", because the cookie is still there |
 | One section fails | An error in that section only, with "Try again". Other sections still work |
 | Server rejects a field | The message appears at that field, as with local validation |
 | Unknown address | "Page not found" with a link to Overview |

@@ -8,45 +8,56 @@ import type {
 
 import type { RequestContext } from '../context.js';
 import type { Repositories } from '../repositories.js';
-import { toAttachmentDto } from '../support/record-views.js';
-import { rejectTwoLinks, requireReference } from '../support/rules.js';
+import type { RecordViews } from '../support/record-views.js';
+import { decideMember, rejectTwoLinks, requireReference } from '../support/rules.js';
 
 /** Descriptions of files. FileService handles the files themselves. */
 export class AttachmentService {
-  constructor(private readonly repositories: Repositories) {}
+  constructor(
+    private readonly repositories: Repositories,
+    private readonly views: RecordViews,
+  ) {}
 
   async list(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     { page, pageSize, ...filter }: ListAttachmentsQuery,
   ): Promise<PageOf<AttachmentDto>> {
-    const { items, totalItems } = await this.repositories.attachments.list(ownerId, filter, {
+    const { items, totalItems } = await this.repositories.attachments.list(familyId, filter, {
       page,
       pageSize,
     });
-    return { items: items.map(toAttachmentDto), page, pageSize, totalItems };
+    return { items: await this.views.attachments(familyId, items), page, pageSize, totalItems };
   }
 
-  async get({ ownerId }: RequestContext, id: string): Promise<AttachmentDto> {
-    return toAttachmentDto(await this.find(ownerId, id));
+  async get({ familyId }: RequestContext, id: string): Promise<AttachmentDto> {
+    return this.views.attachment(familyId, await this.find(familyId, id));
   }
 
   async update(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     id: string,
     changes: UpdateAttachmentInput,
   ): Promise<AttachmentDto> {
-    const { visitId, expenseId } = { ...(await this.find(ownerId, id)), ...changes };
+    const { visits, expenses, familyMembers, attachments } = this.repositories;
+    const current = await this.find(familyId, id);
+    const { visitId, expenseId } = { ...current, ...changes };
     rejectTwoLinks({ visitId, expenseId });
-    await requireReference('visitId', changes.visitId, this.repositories.visits, ownerId);
-    await requireReference('expenseId', changes.expenseId, this.repositories.expenses, ownerId);
+    const linkedTo =
+      (await requireReference('visitId', visitId, visits, familyId)) ??
+      (await requireReference('expenseId', expenseId, expenses, familyId));
+    const familyMemberId = await decideMember(familyId, familyMembers, {
+      requested: changes.familyMemberId,
+      linkedTo,
+      current: current.familyMemberId,
+    });
 
-    const attachment = await this.repositories.attachments.update(ownerId, id, changes);
+    const attachment = await attachments.update(familyId, id, { ...changes, familyMemberId });
     if (!attachment) throw notFound('file');
-    return toAttachmentDto(attachment);
+    return this.views.attachment(familyId, attachment);
   }
 
-  private async find(ownerId: string, id: string): Promise<Attachment> {
-    const attachment = await this.repositories.attachments.findById(ownerId, id);
+  private async find(familyId: string, id: string): Promise<Attachment> {
+    const attachment = await this.repositories.attachments.findById(familyId, id);
     if (!attachment) throw notFound('file');
     return attachment;
   }

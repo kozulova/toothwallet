@@ -1,5 +1,7 @@
+import { isPrimaryTooth } from '@toothwallet/domain';
+
 /**
- * Original drawings of the biting surface of each permanent tooth, as simple outlines with their
+ * Original drawings of the biting surface of each tooth, as simple outlines with their
  * main grooves. Sizes are typical crown widths in millimetres: front to back along the jaw (width)
  * and cheek to tongue (depth). They show how teeth differ, not anyone's actual teeth.
  */
@@ -30,6 +32,22 @@ const LOWER: Shape[] = [
   { width: 10, depth: 9.5 },
 ];
 
+/** Baby teeth are smaller, and have two molars but no premolars. */
+const UPPER_PRIMARY: Shape[] = [
+  { width: 6.5, depth: 5 },
+  { width: 5.1, depth: 4 },
+  { width: 7, depth: 7 },
+  { width: 7.3, depth: 8.5 },
+  { width: 8.2, depth: 10 },
+];
+const LOWER_PRIMARY: Shape[] = [
+  { width: 4.2, depth: 4 },
+  { width: 4.1, depth: 4 },
+  { width: 5, depth: 4.8 },
+  { width: 7.7, depth: 7 },
+  { width: 9.9, depth: 8.7 },
+];
+
 export const VIEW_BOX = 12;
 const CENTER = VIEW_BOX / 2;
 
@@ -42,10 +60,15 @@ export interface ToothDrawing {
 
 /** Drawings are made for the upper right quadrant: cheek side up, midline to the right. */
 export function toothDrawing(toothNumber: number): ToothDrawing {
-  const quadrant = Math.floor(toothNumber / 10);
-  const position = toothNumber % 10;
+  const isPrimary = isPrimaryTooth(toothNumber);
+  // Quadrants 5 to 8 are 1 to 4 for baby teeth.
+  const quadrant = Math.floor(toothNumber / 10) - (isPrimary ? 4 : 0);
   const isUpper = quadrant <= 2;
-  const { width, depth } = (isUpper ? UPPER : LOWER)[position - 1]!;
+  const sizes = isPrimary ? (isUpper ? UPPER_PRIMARY : LOWER_PRIMARY) : isUpper ? UPPER : LOWER;
+  const place = toothNumber % 10;
+  const { width, depth } = sizes[place - 1]!;
+  // Baby molars, 4 and 5, are drawn like the first molars, 6 and 7.
+  const position = isPrimary && place >= 4 ? place + 2 : place;
 
   const mirrorX = quadrant === 2 || quadrant === 3 ? -1 : 1;
   const mirrorY = isUpper ? 1 : -1;

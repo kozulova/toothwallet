@@ -5,9 +5,17 @@ import {
   type LucideIcon,
   Receipt,
   Settings,
+  Users,
 } from 'lucide-react';
 
-export const SECTIONS = ['overview', 'history', 'expenses', 'clinics', 'settings'] as const;
+export const SECTIONS = [
+  'overview',
+  'history',
+  'expenses',
+  'clinics',
+  'family',
+  'settings',
+] as const;
 
 export type Section = (typeof SECTIONS)[number];
 
@@ -20,5 +28,6 @@ export const NAVIGATION_ITEMS: readonly { section: Section; to: string; icon: Lu
   { section: 'history', to: '/history', icon: ClipboardList },
   { section: 'expenses', to: '/expenses', icon: Receipt },
   { section: 'clinics', to: '/clinics', icon: Building2 },
+  { section: 'family', to: '/family', icon: Users },
   { section: 'settings', to: '/settings', icon: Settings },
 ];

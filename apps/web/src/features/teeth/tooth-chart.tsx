@@ -1,9 +1,10 @@
-import { PERMANENT_TEETH, toothName } from '@toothwallet/domain';
+import { isPrimaryTooth, toothName } from '@toothwallet/domain';
 import { Check, X } from 'lucide-react';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
 import { useLabels } from '@/hooks/use-labels';
 import { cn } from '@/lib/utils';
@@ -11,31 +12,59 @@ import { cn } from '@/lib/utils';
 import { toothDrawing, VIEW_BOX } from './tooth-shapes';
 
 type ToothChartProps = { label: string } & (
-  | { mode: 'select'; selected: number[]; onSelectedChange: (teeth: number[]) => void }
-  | { mode: 'overview'; treatmentCounts: ReadonlyMap<number, number> }
+  | {
+      mode: 'select';
+      selected: number[];
+      onSelectedChange: (teeth: number[]) => void;
+      startsWithBabyTeeth?: boolean;
+    }
+  | {
+      mode: 'overview';
+      memberId: string;
+      treatmentCounts: ReadonlyMap<number, number>;
+      startsWithBabyTeeth?: boolean;
+    }
   | { mode: 'readonly'; selected: number[] }
 );
 
 /** Each half of a jaw as seen from the front: the patient's right is on the left. */
-const ROWS = [
-  { side: 'upperRight', teeth: [18, 17, 16, 15, 14, 13, 12, 11] },
-  { side: 'upperLeft', teeth: [21, 22, 23, 24, 25, 26, 27, 28] },
-  { side: 'lowerRight', teeth: [48, 47, 46, 45, 44, 43, 42, 41] },
-  { side: 'lowerLeft', teeth: [31, 32, 33, 34, 35, 36, 37, 38] },
-] as const;
+const ROWS = {
+  permanent: [
+    { side: 'upperRight', teeth: [18, 17, 16, 15, 14, 13, 12, 11] },
+    { side: 'upperLeft', teeth: [21, 22, 23, 24, 25, 26, 27, 28] },
+    { side: 'lowerRight', teeth: [48, 47, 46, 45, 44, 43, 42, 41] },
+    { side: 'lowerLeft', teeth: [31, 32, 33, 34, 35, 36, 37, 38] },
+  ],
+  primary: [
+    { side: 'upperRight', teeth: [55, 54, 53, 52, 51] },
+    { side: 'upperLeft', teeth: [61, 62, 63, 64, 65] },
+    { side: 'lowerRight', teeth: [85, 84, 83, 82, 81] },
+    { side: 'lowerLeft', teeth: [71, 72, 73, 74, 75] },
+  ],
+} as const;
 
-const ORDER: number[] = ROWS.flatMap(({ teeth }) => [...teeth]);
+type ToothSet = keyof typeof ROWS;
+const SETS = ['permanent', 'primary'] as const;
+
+const setOf = (tooth: number): ToothSet => (isPrimaryTooth(tooth) ? 'primary' : 'permanent');
 
 /**
- * The 32 permanent teeth in FDI notation. Two rows of 16 when there is room, otherwise four rows
- * of 8. The layout follows the width of the chart, not of the window.
+ * Teeth in FDI notation, either the 32 permanent ones or the 20 baby teeth. Two rows when there is
+ * room, otherwise four. The layout follows the width of the chart, not of the window.
  */
 export function ToothChart(props: ToothChartProps) {
   const { t } = useTranslation();
   const labels = useLabels();
   const { mode, label } = props;
   const selected = mode === 'overview' ? [] : props.selected;
-  const [focused, setFocused] = useState(18);
+  const marked = mode === 'overview' ? [...props.treatmentCounts.keys()] : selected;
+  const [chosenSet, setChosenSet] = useState<ToothSet>();
+  const shownSet =
+    chosenSet ?? startingSet(marked, mode !== 'readonly' && props.startsWithBabyTeeth);
+  const [lastFocused, setFocused] = useState<number>();
+  // One tooth of the set that is shown can be reached with Tab.
+  const focused =
+    lastFocused && setOf(lastFocused) === shownSet ? lastFocused : ROWS[shownSet][0].teeth[0];
   const [pointed, setPointed] = useState<number>();
   const grid = useRef<HTMLDivElement>(null);
 
@@ -88,7 +117,7 @@ export function ToothChart(props: ToothChartProps) {
       return (
         <Link
           {...common}
-          to={`/history/teeth/${tooth}`}
+          to={`/history/teeth/${tooth}?memberId=${props.memberId}`}
           aria-label={`${labels.tooth(tooth)}, ${t('teeth.treatments', { count })}`}
         >
           {face}
@@ -108,9 +137,9 @@ export function ToothChart(props: ToothChartProps) {
     );
   }
 
-  const chart = (
+  const renderSet = (set: ToothSet) => (
     <div ref={grid} className="grid gap-x-3 gap-y-1 @2xl:grid-cols-2 @2xl:gap-y-0">
-      {ROWS.map(({ side, teeth }, index) => (
+      {ROWS[set].map(({ side, teeth }, index) => (
         <div
           key={side}
           className={cn(
@@ -131,8 +160,16 @@ export function ToothChart(props: ToothChartProps) {
             </span>
           </p>
           <div className="grid grid-cols-8">
-            {teeth.map((tooth) => (
-              <div key={tooth}>{renderTooth(tooth)}</div>
+            {teeth.map((tooth, position) => (
+              // Baby teeth stand where their successors will be, next to the middle.
+              <div
+                key={tooth}
+                className={cn(
+                  set === 'primary' && position === 0 && index % 2 === 0 && 'col-start-4',
+                )}
+              >
+                {renderTooth(tooth)}
+              </div>
             ))}
           </div>
         </div>
@@ -140,22 +177,43 @@ export function ToothChart(props: ToothChartProps) {
     </div>
   );
 
+  /** Says how many teeth are marked in the set, because only one of them is visible. */
+  function nameOfSet(set: ToothSet): string {
+    const count = marked.filter((tooth) => setOf(tooth) === set).length;
+    return count > 0 ? `${t(`teeth.kinds.${set}`)} (${count})` : t(`teeth.kinds.${set}`);
+  }
+
   if (mode === 'readonly') {
     return (
       <div
         role="img"
         aria-label={`${label}: ${selected.map(labels.tooth).join('; ') || t('teeth.none')}`}
-        className="@container"
+        className="@container flex flex-col gap-6"
       >
-        {chart}
+        {SETS.filter((set) => selected.some((tooth) => setOf(tooth) === set)).map((set) => (
+          <div key={set}>
+            {selected.some(isPrimaryTooth) && (
+              <p className="mb-2 text-sm font-medium">{t(`teeth.kinds.${set}`)}</p>
+            )}
+            {renderSet(set)}
+          </div>
+        ))}
       </div>
     );
   }
 
   return (
     <div className="@container">
-      <div role="group" aria-label={label}>
-        {chart}
+      <div className="mb-3">
+        <Segmented
+          label={t('teeth.kind')}
+          options={SETS.map((set) => ({ value: set, label: nameOfSet(set) }))}
+          value={shownSet}
+          onValueChange={setChosenSet}
+        />
+      </div>
+      <div role="group" aria-label={`${label}, ${t(`teeth.kinds.${shownSet}`)}`}>
+        {renderSet(shownSet)}
       </div>
       <p aria-hidden className="mt-1 h-5 text-center text-sm text-muted-foreground">
         {pointed && labels.tooth(pointed)}
@@ -190,6 +248,12 @@ export function ToothChart(props: ToothChartProps) {
       )}
     </div>
   );
+}
+
+/** Shows what is marked already. Without anything, the age decides. */
+function startingSet(marked: readonly number[], startsWithBabyTeeth = false): ToothSet {
+  const isPrimary = marked.length > 0 ? marked.every(isPrimaryTooth) : startsWithBabyTeeth;
+  return isPrimary ? 'primary' : 'permanent';
 }
 
 function ToothFace({
@@ -245,27 +309,31 @@ function ToothFace({
 }
 
 function nextTooth(key: string, tooth: number, grid: HTMLElement | null): number | undefined {
-  const index = ORDER.indexOf(tooth);
+  const rows = ROWS[setOf(tooth)];
+  const order: number[] = rows.flatMap(({ teeth }) => [...teeth]);
+  const row: readonly number[] = rows.find(({ teeth }) => includes(teeth, tooth))?.teeth ?? [];
   switch (key) {
     case 'ArrowLeft':
-      return ORDER[index - 1];
+      return order[order.indexOf(tooth) - 1];
     case 'ArrowRight':
-      return ORDER[index + 1];
+      return order[order.indexOf(tooth) + 1];
     case 'Home':
-      return ORDER[index - (index % 8)];
+      return row[0];
     case 'End':
-      return ORDER[index - (index % 8) + 7];
+      return row.at(-1);
     case 'ArrowUp':
     case 'ArrowDown':
-      return grid ? verticalNeighbor(tooth, key === 'ArrowUp' ? -1 : 1, grid) : undefined;
+      return grid ? verticalNeighbor(tooth, order, key === 'ArrowUp' ? -1 : 1, grid) : undefined;
     default:
       return undefined;
   }
 }
 
+const includes = (teeth: readonly number[], tooth: number): boolean => teeth.includes(tooth);
+
 /** The closest tooth in the row above or below, as it is laid out now. */
-function verticalNeighbor(tooth: number, direction: 1 | -1, grid: HTMLElement) {
-  const centers = PERMANENT_TEETH.flatMap((other) => {
+function verticalNeighbor(tooth: number, order: number[], direction: 1 | -1, grid: HTMLElement) {
+  const centers = order.flatMap((other) => {
     const box = grid.querySelector(`[data-tooth="${other}"]`)?.getBoundingClientRect();
     return box ? [{ tooth: other, x: box.x + box.width / 2, y: box.y + box.height / 2 }] : [];
   });

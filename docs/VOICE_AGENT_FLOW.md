@@ -41,7 +41,7 @@ flowchart TD
 1. Understand the request and extract what was said.
 2. Call the matching prepare tool.
 3. Look at `missingFields` and `warnings` in the answer, and ask about them.
-4. Present a clear summary: date, clinic, treatments with tooth names, every amount with its currency.
+4. Present a clear summary: person, date, clinic, treatments with tooth names, every amount with its currency.
 5. Ask for confirmation. Only a clear yes **after** the summary counts.
 6. Call the confirm tool.
 7. Report success only when it returns `"status": "confirmed"`.
@@ -564,6 +564,91 @@ It neither adds nor converts them.
 { "totalItems": 4, "items": [{ "id": "<visit A>", "visitDate": "2026-12-23" }] }
 ```
 
+### J. For someone else in the family
+
+The user has added their son Tom in the web app since. From now on, every entry must say whom it is about.
+
+> **User:** My son had a filling today.
+
+**Call** `list_family_members`
+
+```json
+{}
+```
+
+**Result**
+
+```json
+{
+  "items": [
+    { "id": "<user>", "relationship": "self", "isArchived": false },
+    { "id": "<Tom>", "firstName": "Tom", "relationship": "child", "isArchived": false }
+  ]
+}
+```
+
+There is one child, so it is clear who is meant.
+
+**Call** `prepare_dental_entry`
+
+```json
+{
+  "familyMemberId": "<Tom>",
+  "visitDate": "2026-12-23",
+  "treatments": [{ "type": "filling" }]
+}
+```
+
+**Result**
+
+```json
+{
+  "draftId": "<draft Tom>",
+  "missingFields": [],
+  "warnings": [],
+  "preview": { "type": "visit", "member": { "id": "<Tom>", "name": "Tom" }, "visitDate": "2026-12-23" }
+}
+```
+
+> **Agent:** A filling for Tom, today, without a clinic or tooth. Should I save it?
+>
+> **User:** Yes.
+
+**Call** `confirm_dental_entry`
+
+```json
+{ "draftId": "<draft Tom>" }
+```
+
+**Result**
+
+```json
+{ "status": "confirmed", "visit": { "member": { "id": "<Tom>", "firstName": "Tom" } } }
+```
+
+> **Agent:** Saved for Tom.
+>
+> **User:** And there was a cleaning yesterday.
+
+It is not clear whose. The agent asks, or finds out from the answer:
+
+**Call** `prepare_dental_entry`
+
+```json
+{ "visitDate": "2026-12-22", "treatments": [{ "type": "cleaning" }] }
+```
+
+**Result**
+
+```json
+{
+  "missingFields": ["familyMemberId"],
+  "warnings": [{ "code": "MEMBER_UNCLEAR", "related": [{ "id": "<user>" }, { "id": "<Tom>" }] }]
+}
+```
+
+> **Agent:** Was that cleaning yours or Tom's?
+
 ## 4. Unclear speech
 
 | Situation | What the agent does |
@@ -574,11 +659,13 @@ It neither adds nor converts them.
 | "Today", "yesterday" near midnight, or while travelling | Uses the user's date. The clock of the agent's own server can be a day off. `get_status` returns `today` and `timeZone` of the user's computer |
 | "Last month", "a while ago" | Asks for the day |
 | Appointment in the future | Explains that Toothwallet records past visits only |
+| "My daughter's back tooth", or a "molar" of a child | Asks whether it was a baby tooth, unless that is clear |
 | "Tooth 14" | Reads back the name. 14 is an upper right premolar in FDI and an upper left molar in US numbering |
 | "Left", "right" | The patient's own left and right |
 | "The back tooth" | Asks which one, or leaves the tooth out if the user does not know |
 | Bridge, veneer, whitening, or an unclear treatment | Uses `other` with the user's words as the description |
 | Several clinics match | Asks which one |
+| Nobody is named, and the family has several members | Asks who it was for. "I" is the user |
 | "Is this normal?", "Do I need a root canal?" | Gives no medical advice and suggests asking a dentist |
 
 ## 5. When something goes wrong

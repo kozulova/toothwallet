@@ -1,6 +1,8 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
+import { resetSession } from '@/lib/session';
+
 // Browser features that jsdom does not have and the components need.
 class ResizeObserverStub {
   observe(): void {}
@@ -8,6 +10,18 @@ class ResizeObserverStub {
   disconnect(): void {}
 }
 window.ResizeObserver = ResizeObserverStub;
+
+// Everything counts as visible.
+class IntersectionObserverStub {
+  constructor(private readonly callback: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe(): void {
+    this.callback([{ isIntersecting: true }]);
+  }
+  disconnect(): void {}
+}
+window.IntersectionObserver = IntersectionObserverStub as never;
+URL.createObjectURL = () => `blob:${window.location.origin}/${crypto.randomUUID()}`;
+URL.revokeObjectURL = () => undefined;
 window.matchMedia = (query) =>
   Object.assign(new EventTarget(), { matches: false, media: query }) as MediaQueryList;
 window.scrollTo = () => undefined;
@@ -18,4 +32,5 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
+  resetSession();
 });

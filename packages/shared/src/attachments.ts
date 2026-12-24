@@ -4,12 +4,16 @@ import * as z from 'zod';
 import {
   booleanParameterSchema,
   idSchema,
+  memberFilterSchema,
+  memberReferenceSchema,
   pageOf,
   pageQueryFields,
+  REQUIRED_MEMBER_ERROR,
   timestampSchema,
 } from './fields.js';
 
 export const listAttachmentsQuerySchema = z.strictObject({
+  memberId: memberFilterSchema,
   kind: z.enum(ATTACHMENT_KINDS).optional(),
   visitId: idSchema.optional(),
   expenseId: idSchema.optional(),
@@ -21,11 +25,19 @@ export const listAttachmentsQuerySchema = z.strictObject({
 export type ListAttachmentsQuery = z.output<typeof listAttachmentsQuerySchema>;
 
 /** The text fields of an upload. The file itself is sent next to them as `file`. */
-export const uploadAttachmentSchema = z.strictObject({
-  kind: z.enum(ATTACHMENT_KINDS),
-  visitId: idSchema.optional(),
-  expenseId: idSchema.optional(),
-});
+export const uploadAttachmentSchema = z
+  .strictObject({
+    familyMemberId: idSchema
+      .optional()
+      .describe('Required without a link. Otherwise it is the family member of that record'),
+    kind: z.enum(ATTACHMENT_KINDS),
+    visitId: idSchema.optional(),
+    expenseId: idSchema.optional(),
+  })
+  .refine(
+    ({ familyMemberId, visitId, expenseId }) => Boolean(familyMemberId ?? visitId ?? expenseId),
+    REQUIRED_MEMBER_ERROR,
+  );
 export type UploadAttachmentInput = z.output<typeof uploadAttachmentSchema>;
 
 export const attachmentContentQuerySchema = z.strictObject({
@@ -36,6 +48,7 @@ export const attachmentContentQuerySchema = z.strictObject({
 export type AttachmentContentQuery = z.output<typeof attachmentContentQuerySchema>;
 
 export const updateAttachmentSchema = z.strictObject({
+  familyMemberId: idSchema.optional().describe('Only for a file without a link'),
   kind: z.enum(ATTACHMENT_KINDS).optional(),
   visitId: idSchema.nullable().optional(),
   expenseId: idSchema.nullable().optional(),
@@ -44,6 +57,7 @@ export type UpdateAttachmentInput = z.output<typeof updateAttachmentSchema>;
 
 export const attachmentSchema = z.object({
   id: idSchema,
+  member: memberReferenceSchema,
   kind: z.enum(ATTACHMENT_KINDS),
   visitId: idSchema.nullable(),
   expenseId: idSchema.nullable(),

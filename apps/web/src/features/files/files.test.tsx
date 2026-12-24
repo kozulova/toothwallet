@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { MAX_FILE_BYTES } from '@toothwallet/domain';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { file, id, page, visit } from '@/testing/mock-data';
-import { renderApp } from '@/testing/render-app';
+import { file, page, visit } from '@/testing/mock-data';
+import { inOrder, renderApp } from '@/testing/render-app';
 
 const pdf = (name: string) => new File(['%PDF-1.7'], name, { type: 'application/pdf' });
 
@@ -68,18 +68,29 @@ describe('saving with files', () => {
 
 describe('files page', () => {
   it('opens, downloads and deletes a file', async () => {
-    const { sent, user } = renderApp('/history/files', {
+    const { all, sent, user } = renderApp('/history/files', {
       'GET /attachments': page([file]),
+      [`GET /attachments/${file.id}/content`]: inOrder(new Response('one'), new Response('two')),
       [`DELETE /attachments/${file.id}`]: new Response(null, { status: 200 }),
     });
 
-    const address = `/api/v1/attachments/${id(5)}/content`;
-    const link = await screen.findByRole('link', { name: 'Open receipt.pdf' });
-    expect(link.getAttribute('href')).toBe(address);
-    await user.click(screen.getByRole('button', { name: 'More actions for receipt.pdf' }));
-    const download = screen.getByRole('menuitem', { name: 'Download' });
-    expect(download.getAttribute('href')).toBe(`${address}?download=true`);
+    const content = { path: `/attachments/${file.id}/content`, token: 'token-1' };
+    const loads = () => all.filter(({ path }) => path === content.path);
+    const tab = { location: { replace: vi.fn() }, close: vi.fn() };
+    vi.stubGlobal('open', () => tab);
+    await user.click(await screen.findByRole('button', { name: 'Open receipt.pdf' }));
+    await waitFor(() =>
+      expect(tab.location.replace).toHaveBeenCalledWith(expect.stringMatching(/^blob:/)),
+    );
+    expect(loads()).toMatchObject([content]);
 
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue();
+    await user.click(screen.getByRole('button', { name: 'More actions for receipt.pdf' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Download' }));
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
+    expect(loads()).toMatchObject([content, content]);
+
+    await user.click(screen.getByRole('button', { name: 'More actions for receipt.pdf' }));
     await user.click(screen.getByRole('menuitem', { name: 'Delete file' }));
     const question = await screen.findByRole('alertdialog', { name: 'Delete receipt.pdf?' });
     expect(sent).toEqual([]);

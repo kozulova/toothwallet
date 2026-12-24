@@ -1,24 +1,44 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { isCalendarDate, localDate, monthsBefore } from './calendar-date.js';
+import { normalizeEmail } from './users.js';
 import { comparableName } from './clinic-names.js';
 import { CURRENCY_CODES, isCurrencyCode, normalizeAmount } from './money.js';
-import { isPermanentTooth, PERMANENT_TEETH, toothName } from './teeth.js';
+import { isPrimaryTooth, isTooth, PERMANENT_TEETH, PRIMARY_TEETH, toothName } from './teeth.js';
 
-describe('TTH-1: FDI permanent teeth', () => {
-  it('has 32 teeth, 8 in each quadrant', () => {
+describe('TTH-1, FAM-18: FDI teeth', () => {
+  it('has 20 baby teeth, 5 in each quadrant', () => {
+    expect(PRIMARY_TEETH).toEqual(
+      [
+        [51, 52, 53, 54, 55],
+        [61, 62, 63, 64, 65],
+        [71, 72, 73, 74, 75],
+        [81, 82, 83, 84, 85],
+      ].flat(),
+    );
+    expect(PRIMARY_TEETH.every(isPrimaryTooth)).toBe(true);
+    expect(PERMANENT_TEETH.some(isPrimaryTooth)).toBe(false);
+  });
+
+  it('has 32 permanent teeth, 8 in each quadrant', () => {
     expect(PERMANENT_TEETH).toHaveLength(32);
     expect(new Set(PERMANENT_TEETH).size).toBe(32);
   });
 
-  it.each([11, 18, 21, 28, 31, 38, 41, 48])('accepts %i', (tooth) => {
-    expect(isPermanentTooth(tooth)).toBe(true);
-  });
+  it.each([11, 18, 21, 28, 31, 38, 41, 48, 51, 55, 61, 65, 71, 75, 81, 85])(
+    'accepts %i',
+    (tooth) => {
+      expect(isTooth(tooth)).toBe(true);
+    },
+  );
 
-  // 1 and 32 are US numbers, 51 is a baby tooth.
-  it.each([0, 1, 10, 19, 20, 29, 32.5, 39, 40, 49, 51, -11, NaN])('rejects %d', (tooth) => {
-    expect(isPermanentTooth(tooth)).toBe(false);
-  });
+  // 1 and 20 are US numbers. Baby teeth have no 6, 7 or 8.
+  it.each([0, 1, 10, 19, 20, 29, 32.5, 39, 40, 49, 50, 56, 66, 70, 78, 86, 91, -11, NaN])(
+    'rejects %d',
+    (tooth) => {
+      expect(isTooth(tooth)).toBe(false);
+    },
+  );
 });
 
 describe('dates on this computer', () => {
@@ -37,6 +57,12 @@ describe('dates on this computer', () => {
     expect(monthsBefore('2026-12', 11)).toBe('2026-01');
     expect(monthsBefore('2026-03', 11)).toBe('2025-04');
     expect(monthsBefore('2026-01', 0)).toBe('2026-01');
+  });
+});
+
+describe('normalizeEmail', () => {
+  it('ignores letter case and surrounding spaces, but not dots or tags', () => {
+    expect(normalizeEmail(' Ann.Lee+Dental@Example.COM ')).toBe('ann.lee+dental@example.com');
   });
 });
 
@@ -124,11 +150,15 @@ describe('TTH-4: toothName', () => {
     [21, 'upper left central incisor'],
     [33, 'lower left canine'],
     [48, 'lower right third molar'],
+    [51, 'upper right central baby incisor'],
+    [63, 'upper left baby canine'],
+    [74, 'lower left first baby molar'],
+    [85, 'lower right second baby molar'],
   ])('%i is the %s', (tooth, name) => {
     expect(toothName(tooth)).toBe(name);
   });
 
   it('gives every tooth its own name', () => {
-    expect(new Set(PERMANENT_TEETH.map(toothName)).size).toBe(32);
+    expect(new Set([...PERMANENT_TEETH, ...PRIMARY_TEETH].map(toothName)).size).toBe(52);
   });
 });

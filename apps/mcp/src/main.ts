@@ -1,7 +1,7 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createServices } from '@toothwallet/application';
 import { ConfigError, loadRootEnvFile, mcpEnvSchema, parseEnv } from '@toothwallet/config';
-import { Database } from '@toothwallet/database';
+import { Database, OldRecordsError } from '@toothwallet/database';
 import { destination, pino } from 'pino';
 
 import { createServer } from './create-server.js';
@@ -17,7 +17,10 @@ function main(): void {
   const database = new Database({
     uri: env.MONGODB_URI,
     onConnected: () => logger.info('Connected to MongoDB'),
-    onConnectionError: () => logger.warn('MongoDB is not reachable. Retrying.'),
+    onConnectionError: (error) =>
+      logger.warn(
+        error instanceof OldRecordsError ? error.message : 'MongoDB is not reachable. Retrying.',
+      ),
   });
   database.connect();
   const services = createServices({ database });

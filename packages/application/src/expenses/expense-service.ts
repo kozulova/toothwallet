@@ -1,4 +1,10 @@
-import { type Expense, normalizeAmount, notFound, validationError } from '@toothwallet/domain';
+import {
+  type DentalVisit,
+  type Expense,
+  normalizeAmount,
+  notFound,
+  validationError,
+} from '@toothwallet/domain';
 import {
   AMOUNT_MESSAGE,
   CLINIC_AND_VISIT_MESSAGE,
@@ -16,7 +22,7 @@ import type { Clock, UnitOfWork } from '../ports.js';
 import type { ExpenseFilter, Repositories } from '../repositories.js';
 import { toMonthlyTotals } from '../support/monthly-totals.js';
 import type { RecordViews } from '../support/record-views.js';
-import { rejectFutureDate, requireReference } from '../support/rules.js';
+import { decideMember, rejectFutureDate, requireReference } from '../support/rules.js';
 
 export class ExpenseService {
   constructor(
@@ -27,81 +33,111 @@ export class ExpenseService {
   ) {}
 
   async list(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     { page, pageSize, sort, ...query }: ListExpensesQuery,
   ): Promise<PageOf<ExpenseDto>> {
     const { items, totalItems } = await this.repositories.expenses.list(
-      ownerId,
+      familyId,
       toFilter(query),
       { page, pageSize },
       sort,
     );
-    return { items: await this.views.expenses(ownerId, items), page, pageSize, totalItems };
+    return { items: await this.views.expenses(familyId, items), page, pageSize, totalItems };
   }
 
   /** Every total is for one currency. */
   async summarize(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     query: ExpenseSummaryQuery,
   ): Promise<ExpenseSummaryDto> {
     const { expenses } = this.repositories;
     const filter = toFilter(query);
 
     return {
-      totalsByCurrency: await expenses.totalsByCurrency(ownerId, filter),
-      byCategory: await expenses.totalsByCategory(ownerId, filter),
-      byMonth: toMonthlyTotals(await expenses.totalsByMonth(ownerId, filter)),
+      totalsByCurrency: await expenses.totalsByCurrency(familyId, filter),
+      byCategory: await expenses.totalsByCategory(familyId, filter),
+      byMember: await this.views.memberTotals(
+        familyId,
+        await expenses.totalsByMember(familyId, filter),
+      ),
+      byMonth: toMonthlyTotals(await expenses.totalsByMonth(familyId, filter)),
     };
   }
 
-  async get({ ownerId }: RequestContext, id: string): Promise<ExpenseDto> {
-    return this.views.expense(ownerId, await this.find(ownerId, id));
+  async get({ familyId }: RequestContext, id: string): Promise<ExpenseDto> {
+    return this.views.expense(familyId, await this.find(familyId, id));
   }
 
   async create(context: RequestContext, input: CreateExpenseInput): Promise<ExpenseDto> {
-    const { ownerId, source } = context;
-    await this.check(context, input);
-    const expense = await this.repositories.expenses.create(ownerId, { ...input, source });
-    return this.views.expense(ownerId, expense);
+    const { familyId, source } = context;
+    const { visit } = await this.check(context, input);
+    const familyMemberId = await decideMember(familyId, this.repositories.familyMembers, {
+      requested: input.familyMemberId,
+      linkedTo: visit,
+    });
+    const expense = await this.repositories.expenses.create(familyId, {
+      ...input,
+      familyMemberId,
+      source,
+    });
+    return this.views.expense(familyId, expense);
   }
 
+  /** With another member, the files of the expense move along. */
   async update(
     context: RequestContext,
     id: string,
     input: UpdateExpenseInput,
   ): Promise<ExpenseDto> {
-    const { ownerId } = context;
-    const current = await this.find(ownerId, id);
+    const { familyId } = context;
+    const current = await this.find(familyId, id);
     // The visit's clinic replaces the expense's own.
     const changes = input.visitId ? { ...input, clinicId: null } : input;
     checkCombination(current, changes);
-    await this.check(context, changes);
+    const { visitId = current.visitId } = changes;
+    const { visit } = await this.check(context, { ...changes, visitId });
+    const familyMemberId = await decideMember(familyId, this.repositories.familyMembers, {
+      requested: changes.familyMemberId,
+      linkedTo: visit,
+      current: current.familyMemberId,
+    });
 
-    const expense = await this.repositories.expenses.update(ownerId, id, changes);
+    const expense = await this.unitOfWork.run(async () => {
+      if (familyMemberId !== current.familyMemberId) {
+        const links = { expenseIds: [id] };
+        await this.repositories.attachments.moveWithLinks(familyId, links, familyMemberId);
+      }
+      return this.repositories.expenses.update(familyId, id, { ...changes, familyMemberId });
+    });
     if (!expense) throw notFound('expense');
-    return this.views.expense(ownerId, expense);
+    return this.views.expense(familyId, expense);
   }
 
   /** Keeps the expense's files. */
-  async delete({ ownerId }: RequestContext, id: string): Promise<void> {
+  async delete({ familyId }: RequestContext, id: string): Promise<void> {
     await this.unitOfWork.run(async () => {
-      await this.find(ownerId, id);
-      await this.repositories.attachments.detachFromExpense(ownerId, id);
-      await this.repositories.expenses.delete(ownerId, id);
+      await this.find(familyId, id);
+      await this.repositories.attachments.detachFromExpense(familyId, id);
+      await this.repositories.expenses.delete(familyId, id);
     });
   }
 
-  private async find(ownerId: string, id: string): Promise<Expense> {
-    const expense = await this.repositories.expenses.findById(ownerId, id);
+  private async find(familyId: string, id: string): Promise<Expense> {
+    const expense = await this.repositories.expenses.findById(familyId, id);
     if (!expense) throw notFound('expense');
     return expense;
   }
 
   /** The rules that need the current date or other records. Drafts use them before saving. */
-  async check({ ownerId }: RequestContext, input: UpdateExpenseInput): Promise<void> {
+  async check(
+    { familyId }: RequestContext,
+    input: UpdateExpenseInput,
+  ): Promise<{ visit: DentalVisit | null }> {
     rejectFutureDate('paymentDate', input.paymentDate, this.clock);
-    await requireReference('visitId', input.visitId, this.repositories.visits, ownerId);
-    await requireReference('clinicId', input.clinicId, this.repositories.clinics, ownerId);
+    const { visits, clinics } = this.repositories;
+    const visit = await requireReference('visitId', input.visitId, visits, familyId);
+    await requireReference('clinicId', input.clinicId, clinics, familyId);
+    return { visit };
   }
 }
 

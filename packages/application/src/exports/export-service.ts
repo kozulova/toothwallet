@@ -1,4 +1,4 @@
-import { type Attachment, toothName } from '@toothwallet/domain';
+import { type Attachment, notFound, toothName } from '@toothwallet/domain';
 import {
   type DentalHistoryExportDto,
   type ExpenseDto,
@@ -13,7 +13,7 @@ import type { Repositories } from '../repositories.js';
 import { all } from '../support/pages.js';
 import type { RecordViews } from '../support/record-views.js';
 
-/** Collects the dental history as one document. The JSON and PDF exports contain the same data. */
+/** Collects the dental history of one person as one document. The JSON and PDF exports contain the same data. */
 export class ExportService {
   constructor(
     private readonly repositories: Repositories,
@@ -22,24 +22,27 @@ export class ExportService {
   ) {}
 
   async dentalHistory(
-    { ownerId }: RequestContext,
-    { from, to, includeExpenses, includeNotes }: Omit<ExportQuery, 'format' | 'name'>,
+    { familyId }: RequestContext,
+    { memberId, from, to, includeExpenses, includeNotes }: Omit<ExportQuery, 'format' | 'name'>,
   ): Promise<DentalHistoryExportDto> {
-    const period = { from, to };
+    const member = await this.repositories.familyMembers.findById(familyId, memberId);
+    if (!member) throw notFound('family member');
+    const filter = { memberId, from, to };
     const records = await all((page) =>
-      this.repositories.visits.list(ownerId, period, page, 'oldest'),
+      this.repositories.visits.list(familyId, filter, page, 'oldest'),
     );
-    const visits = await this.views.visitDetails(ownerId, records);
-    const otherExpenses = includeExpenses ? await this.unlinkedExpenses(ownerId, period) : null;
+    const visits = await this.views.visitDetails(familyId, records);
+    const otherExpenses = includeExpenses ? await this.unlinkedExpenses(familyId, filter) : null;
 
     const otherFiles = otherExpenses?.length
-      ? await this.repositories.attachments.listByLinks(ownerId, {
+      ? await this.repositories.attachments.listByLinks(familyId, {
           expenseIds: otherExpenses.map(({ id }) => id),
         })
       : [];
 
     return {
       product: PRODUCT.name,
+      member: { firstName: member.firstName, lastName: member.lastName },
       exportedAt: this.clock.now().toISOString(),
       period: { from: from ?? null, to: to ?? null },
       visits: visits.map((visit) => ({
@@ -64,17 +67,25 @@ export class ExportService {
       // Exactly the expenses listed above, even if one was paid outside the period.
       totalsByCurrency:
         otherExpenses &&
-        (await this.repositories.expenses.totalsByCurrency(ownerId, {
+        (await this.repositories.expenses.totalsByCurrency(familyId, {
           ids: [...visits.flatMap((visit) => visit.expenses), ...otherExpenses].map(({ id }) => id),
         })),
     };
   }
 
-  private async unlinkedExpenses(ownerId: string, period: Pick<ExportQuery, 'from' | 'to'>) {
+  private async unlinkedExpenses(
+    familyId: string,
+    filter: Pick<ExportQuery, 'memberId' | 'from' | 'to'>,
+  ) {
     const expenses = await all((page) =>
-      this.repositories.expenses.list(ownerId, { ...period, linkedToVisit: false }, page, 'oldest'),
+      this.repositories.expenses.list(
+        familyId,
+        { ...filter, linkedToVisit: false },
+        page,
+        'oldest',
+      ),
     );
-    return this.views.expenses(ownerId, expenses);
+    return this.views.expenses(familyId, expenses);
   }
 }
 

@@ -21,6 +21,6 @@ export async function startTestDatabase(): Promise<{
   };
 }
 
-export const OWNER = '000000000000000000000001';
-export const OTHER_OWNER = '000000000000000000000002';
+export const FAMILY = '000000000000000000000001';
+export const OTHER_FAMILY = '000000000000000000000002';
 export const UNKNOWN_ID = 'ffffffffffffffffffffffff';

@@ -4,12 +4,15 @@ import { HealthService } from '@toothwallet/application';
 import { type HealthReport, healthReportSchema } from '@toothwallet/shared';
 import type { Response } from 'express';
 
+import { Public } from '../auth/access-token.guard.js';
+
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
   constructor(@Inject(HealthService) private readonly healthService: HealthService) {}
 
   @Get()
+  @Public()
   @ApiOperation({ summary: 'Check that the API and its database are available' })
   @ApiResponse({ status: 200, description: 'Available', standardSchema: healthReportSchema })
   @ApiResponse({

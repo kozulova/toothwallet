@@ -57,7 +57,7 @@ export class ExpensesController {
     response: expenseSchema,
     body: createExpenseSchema,
     status: 201,
-    problems: [400, 422],
+    problems: [400, 409, 422],
   })
   create(
     @Context() context: RequestContext,
@@ -92,7 +92,7 @@ export class ExpensesController {
     summary: 'Change some fields of an expense',
     response: expenseSchema,
     body: updateExpenseSchema,
-    problems: [400, 404, 422],
+    problems: [400, 404, 409, 422],
   })
   update(
     @Context() context: RequestContext,

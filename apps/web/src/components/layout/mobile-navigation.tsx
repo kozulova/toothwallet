@@ -14,9 +14,9 @@ export function MobileNavigation() {
       aria-label={t('layout.mainNavigation')}
       className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="flex">
         {NAVIGATION_ITEMS.map(({ section, to, icon: Icon }) => (
-          <li key={section}>
+          <li key={section} className="grow">
             <NavLink
               to={to}
               end={to === '/'}

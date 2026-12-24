@@ -60,7 +60,58 @@ The generated OpenAPI document is the reference for exact field definitions, sin
 | DELETE | `/attachments/:id` | `FileService.delete` | 204 |
 | GET | `/exports/dental-history` | `ExportService.dentalHistory` | 200 |
 
+| POST | `/auth/google` | `UserService.signIn`, `SessionService.start` | 200 |
+| POST | `/auth/refresh` | `SessionService.rotate` | 200 |
+| POST | `/auth/logout` | `SessionService.revoke` | 204 |
+| GET | `/auth/me` | `UserService.getActive` | 200 |
+
 Drafts have no REST endpoints. They exist only for MCP.
+
+## Signing in
+
+Every endpoint needs `Authorization: Bearer <access token>`, except `GET /health` and the first three below. Without a valid token the answer is 401 `UNAUTHENTICATED`. The token also decides whose records are used, so no request names a family or owner. The lifecycle is explained in [AUTHENTICATION.md](AUTHENTICATION.md).
+
+| Endpoint | Needs | Answer |
+|---|---|---|
+| `POST /auth/google` | `Origin`, ID token | Session, sets the cookie |
+| `POST /auth/refresh` | `Origin`, cookie | Session, replaces the cookie |
+| `POST /auth/logout` | `Origin`; the cookie, if there is one | 204, removes the cookie |
+| `GET /auth/me` | `Authorization: Bearer <access token>` | The user |
+
+`POST /auth/google` takes the ID token from Google Identity Services and nothing else:
+
+```json
+{ "idToken": "eyJhbGciOiJSUzI1NiIs..." }
+```
+
+A session, from `google` and `refresh`:
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "user": {
+    "id": "66f0c0a1b2c3d4e5f6a7b8c0",
+    "email": "ann@example.com",
+    "name": "Ann Novak",
+    "avatarUrl": "https://lh3.googleusercontent.com/a/ann"
+  }
+}
+```
+
+The refresh token is never in the JSON, only in the cookie `toothwallet_refresh`.
+
+- Google's `sub` decides who it is. The first time, a user is created. Later, changes to the name, address and picture are taken over.
+- Fields such as `email` next to the token are refused, so details from the browser are never used.
+- The three `POST` endpoints refuse a request **without** an `Origin` too, unlike all others. With curl, add `-H 'Origin: http://localhost:5173'`.
+- Each address may call `google` 10 times and `refresh` 30 times a minute. `Retry-After` says when to try again.
+
+| Situation | Answer |
+|---|---|
+| Any problem with the Google token, or a deactivated user | 401 `GOOGLE_SIGN_IN_FAILED`, always the same. The API log names the reason, without the token or the person |
+| Another user has this email address | 409 `ACCOUNT_CONFLICT`. Accounts are never connected automatically |
+| Google cannot be reached to load its public keys | 503 `GOOGLE_UNAVAILABLE` |
+| Access or refresh token missing, wrong, expired or revoked | 401 `UNAUTHENTICATED`, always the same. `refresh` also removes the cookie |
+| Another request refreshed the session within the last 10 seconds | 409 `REFRESH_CONFLICT`. The cookie stays. Try once more; the browser then sends the new one |
 
 ## Clinics
 
@@ -90,12 +141,13 @@ Create and update accept `name`, `address`, `phone` and `notes`.
 
 ## Visits
 
-`GET /visits` filters: `from`, `to`, `clinicId`, `treatmentType`, `toothNumber`. With both `treatmentType` and `toothNumber`, one treatment must match both. `sort` is `newest` (default) or `oldest`, by `visitDate`. Each item includes `clinic: { id, name }` or `null`, `totalsByCurrency`, `expenseCount` and `attachmentCount` (files of the visit and of its expenses).
+`GET /visits` filters: `memberId`, `from`, `to`, `clinicId`, `treatmentType`, `toothNumber`. With both `treatmentType` and `toothNumber`, one treatment must match both. `sort` is `newest` (default) or `oldest`, by `visitDate`. Each item includes `member`, `clinic: { id, name }` or `null`, `totalsByCurrency`, `expenseCount` and `attachmentCount` (files of the visit and of its expenses).
 
 `POST /visits`
 
 ```json
 {
+  "familyMemberId": "66f0c0a1b2c3d4e5f6a7b901",
   "visitDate": "2026-12-21",
   "clinicId": "66f0c0a1b2c3d4e5f6a7b8c9",
   "dentist": { "name": "Dr. Novak", "specialty": null },
@@ -107,7 +159,9 @@ Create and update accept `name`, `address`, `phone` and `notes`.
 }
 ```
 
-Only `visitDate` is required. The response adds `id`, treatment IDs, `toothSystem` (always `FDI`), `clinic`, `source` and timestamps.
+`familyMemberId` and `visitDate` are required. The response adds `id`, treatment IDs, `toothSystem` (always `FDI`), `clinic`, `source` and timestamps.
+
+With another `familyMemberId`, a `PATCH` moves the visit with its expenses and files.
 
 When `treatments` is sent in a `PATCH`, items with a known `id` keep it, items without one are new, and missing items are removed.
 
@@ -128,7 +182,7 @@ When `treatments` is sent in a `PATCH`, items with a known `id` keep it, items w
 
 ## Teeth
 
-`GET /teeth` returns only teeth with recorded treatments:
+Baby teeth have the numbers 51 to 85 and names such as "upper right second baby molar". Both endpoints need a `memberId`, because teeth of different people are never mixed. `GET /teeth?memberId=` returns only teeth with recorded treatments:
 
 ```json
 { "items": [{ "toothNumber": 16, "name": "upper right first molar", "treatmentCount": 2, "lastTreatedOn": "2026-12-21" }] }
@@ -157,9 +211,9 @@ No cost is given, because expenses are not split between teeth (BR-7).
 
 ## Expenses
 
-`GET /expenses` filters: `from`, `to`, `currency`, `category`, `clinicId`, `visitId`, `linked=true|false` (linked to a visit or not). `sort` is `newest` (default) or `oldest`, by `paymentDate`. Sorting by amount is not offered, because it would rank currencies against each other. `clinicId` matches expenses linked to the clinic directly or through their visit.
+`GET /expenses` filters: `memberId`, `from`, `to`, `currency`, `category`, `clinicId`, `visitId`, `linked=true|false` (linked to a visit or not). `sort` is `newest` (default) or `oldest`, by `paymentDate`. Sorting by amount is not offered, because it would rank currencies against each other. `clinicId` matches expenses linked to the clinic directly or through their visit.
 
-`POST /expenses`
+`POST /expenses`, here for a visit:
 
 ```json
 {
@@ -172,9 +226,9 @@ No cost is given, because expenses are not split between teeth (BR-7).
 }
 ```
 
-`visitId`, `clinicId` and `description` are optional. Sending both a `visitId` and a `clinicId` is a `VALIDATION_ERROR`. Linking an existing expense to a visit clears its `clinicId`; setting `clinicId` on a linked expense is a `VALIDATION_ERROR` unless the same request clears `visitId`.
+`visitId`, `clinicId` and `description` are optional. Without a `visitId`, `familyMemberId` is required. With one, the expense has the visit's member, and a different `familyMemberId` is a `VALIDATION_ERROR`. Sending both a `visitId` and a `clinicId` is a `VALIDATION_ERROR`. Linking an existing expense to a visit clears its `clinicId`; setting `clinicId` on a linked expense is a `VALIDATION_ERROR` unless the same request clears `visitId`.
 
-The response adds `id`, `source`, `attachmentCount`, timestamps, `visit: { id, visitDate }` or `null`, and `clinic: { id, name }` or `null`. `clinic` is the visit's clinic for a linked expense.
+The response adds `id`, `member`, `source`, `attachmentCount`, timestamps, `visit: { id, visitDate }` or `null`, and `clinic: { id, name }` or `null`. `clinic` is the visit's clinic for a linked expense.
 
 If a `PATCH` changes only `currency`, the stored amount must still be valid for the new currency.
 
@@ -193,6 +247,7 @@ If a `PATCH` changes only `currency`, the stored amount must still be valid for 
     { "currency": "EUR", "category": "diagnostics", "total": "150.00", "count": 1 },
     { "currency": "JPY", "category": "consultation", "total": "12000", "count": 1 }
   ],
+  "byMember": [],
   "byMonth": {
     "months": ["2026-11", "2026-12"],
     "series": [
@@ -207,27 +262,31 @@ If a `PATCH` changes only `currency`, the stored amount must still be valid for 
 
 ## Dashboard
 
-`GET /dashboard` returns:
+`GET /dashboard` takes an optional `memberId`, `from` and `to`. Without them it is about the whole family and all time. It returns:
 
 | Field | Content |
 |---|---|
-| `visitCount`, `clinicCount` | Numbers of records |
-| `totalsByCurrency` | All expenses ever recorded |
+| `visitCount` | Number of visits |
+| `clinicCount` | All clinics of the family, whatever the filters |
+| `totalsByCurrency` | Expenses, per currency |
+| `byMember` | The same expenses per member and currency, see [Members of records](#members-of-records) |
+| `currentYear` | `{ year, totalsByCurrency }` of the current year. Follows `memberId`, but not the period |
 | `recentVisits` | The 5 newest visits |
 | `recentExpenses` | The 5 newest expenses, linked or not |
 | `recentActivity` | The 8 newest visits and expenses without a visit in one list, for the Overview page |
-| `monthlySpending` | The `byMonth` shape for the last 12 months, including the current one |
+| `monthlySpending` | The `byMonth` shape for at most 12 months: the last ones of the period, or those until now |
 
 Entries in `recentActivity` are `{ "type": "visit", "date", "visit" }` or `{ "type": "expense", "date", "expense" }`. A linked expense is not listed separately, because its visit already shows the amount.
 
 ## Attachments
 
-`GET /attachments` filters: `kind`, `visitId`, `expenseId`, `linked=true|false`. Newest first.
+`GET /attachments` filters: `memberId`, `kind`, `visitId`, `expenseId`, `linked=true|false`. Newest first.
 
-`POST /attachments` takes `multipart/form-data` with one `file`, its `kind`, and optionally `visitId` or `expenseId`:
+`POST /attachments` takes `multipart/form-data` with one `file`, its `kind`, and `visitId`, `expenseId` or, without a link, `familyMemberId`:
 
 ```bash
-curl -F "file=@receipt-december.pdf" -F kind=receipt http://127.0.0.1:3000/api/v1/attachments
+curl -F "file=@receipt-december.pdf" -F kind=receipt -F expenseId=66f0c0a1b2c3d4e5f6a7b8d5 \
+  -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/api/v1/attachments
 ```
 
 | Check | Error |
@@ -242,6 +301,7 @@ The stored `fileName` is cleaned: no folders, control characters or characters t
 ```json
 {
   "id": "66f0c0a1b2c3d4e5f6a7b8e0",
+  "member": { "id": "66f0c0a1b2c3d4e5f6a7b901", "firstName": "Ann", "lastName": "Novak", "isArchived": false },
   "kind": "receipt",
   "visitId": null,
   "expenseId": "66f0c0a1b2c3d4e5f6a7b8d5",
@@ -252,11 +312,11 @@ The stored `fileName` is cleaned: no folders, control characters or characters t
 }
 ```
 
-`GET /attachments/:id/content` returns the file for display. Add `?download=true` to force a download. There is no public address for a file: this endpoint has the same access rules as all others, and other websites cannot embed it.
+`GET /attachments/:id/content` returns the file for display. Add `?download=true` to force a download. There is no public address for a file: this endpoint needs the access token like all others, so a plain link or `<img>` cannot load it. The web app loads the file and shows it from memory.
 
 `DELETE /attachments/:id` deletes the record and the file permanently.
 
-`PATCH` accepts `kind`, `visitId` and `expenseId`. To move a file from a visit to an expense, set one and clear the other in the same request.
+`PATCH` accepts `kind`, `visitId`, `expenseId` and, for a file without a link, `familyMemberId`. To move a file from a visit to an expense, set one and clear the other in the same request.
 
 ## Export
 
@@ -264,8 +324,9 @@ The stored `fileName` is cleaned: no folders, control characters or characters t
 
 | Parameter | Meaning |
 |---|---|
+| `memberId` | **Required.** Whose history. An unknown one is a 404 |
 | `format` | `pdf` (default) or `json`. Both contain the same data |
-| `name` | Name to print on the PDF, up to 120 characters. Not stored, and not logged, because the API never logs query strings |
+| `name` | Printed on the PDF instead of the member's name, up to 120 characters. Not stored, and not logged, because the API never logs query strings |
 | `from`, `to` | Period of visits, and of expenses without a visit |
 | `includeExpenses` | `true` by default. If `false`, receipts are left out of the file lists too |
 | `includeNotes` | `false` by default, because the file is often shared |
@@ -284,7 +345,7 @@ The PDF groups expenses by currency, each with its own table and total. Files wi
   "code": "VALIDATION_ERROR",
   "detail": "One or more fields are invalid.",
   "requestId": "0b9f3c1e",
-  "errors": [{ "path": "treatments.0.toothNumbers.0", "code": "INVALID_TOOTH", "message": "19 is not a permanent tooth in FDI notation." }]
+  "errors": [{ "path": "treatments.0.toothNumbers.0", "code": "INVALID_TOOTH", "message": "Not a tooth in FDI notation." }]
 }
 ```
 
@@ -310,8 +371,90 @@ Content type: `application/problem+json`. Clients rely on `code`; `title`, `deta
 | `CONFIRMATION_DECLINED` | none | Yes | The user chose not to save |
 | `CONFIRMATION_UNANSWERED` | none | Yes | The user did not answer |
 | `CONFIRMATION_UNAVAILABLE` | none | Yes | The agent's app cannot ask the user |
+| `GOOGLE_SIGN_IN_FAILED` | 401 | No | The Google sign-in was not accepted |
+| `ACCOUNT_CONFLICT` | 409 | No | The Google account cannot be used, because another user has its address |
+| `GOOGLE_UNAVAILABLE` | 503 | No | Google cannot be reached |
+| `UNAUTHENTICATED` | 401 | No | No valid token |
+| `REFRESH_CONFLICT` | 409 | No | Another request has just refreshed the session |
+| `TOO_MANY_REQUESTS` | 429 | No | Limit per minute exceeded |
 | `INTERNAL_ERROR` | 500 | Yes | Unexpected failure |
 
 Field-level codes: `REQUIRED`, `INVALID_FORMAT`, `INVALID_VALUE`, `TOO_LONG`, `INVALID_TOOTH`, `INVALID_CURRENCY`, `INVALID_AMOUNT`, `DATE_IN_FUTURE`, `NOT_FOUND`. `DATE_IN_FUTURE` is raised by `application` and reported in the same `VALIDATION_ERROR` format. `NOT_FOUND` appears in `REFERENCE_NOT_FOUND` errors and names the field with the unknown ID.
 
 A malformed ID in the address is treated like an unknown one: `404 NOT_FOUND`.
+
+## Family management
+
+Rules: [ARCHITECTURE.md](ARCHITECTURE.md#authorization).
+
+All endpoints need an access token. There is no family ID in any address: `me` is the family of the signed-in user. A `familyId` in a body or filter is refused with `VALIDATION_ERROR`.
+
+| Method | Path | Success | Errors |
+|---|---|---|---|
+| GET | `/families/me` | 200 | |
+| PATCH | `/families/me` | 200 | 400 |
+| GET | `/families/me/members` | 200 | 400 |
+| POST | `/families/me/members` | 201 | 400 |
+| GET | `/families/me/members/:id` | 200 | 404 |
+| PATCH | `/families/me/members/:id` | 200 | 400, 404 |
+| DELETE | `/families/me/members/:id` | 204, **archives** | 404, 409 `OWNER_NOT_ARCHIVABLE` |
+| POST | `/families/me/members/:id/restore` | 200 | 404 |
+
+All can also answer 401.
+
+`GET /families/me`:
+
+```json
+{
+  "id": "66f0c0a1b2c3d4e5f6a7b900",
+  "name": "Novak",
+  "members": [
+    {
+      "id": "66f0c0a1b2c3d4e5f6a7b901",
+      "firstName": "Ann",
+      "lastName": "Novak",
+      "relationship": "self",
+      "dateOfBirth": null,
+      "archivedAt": null
+    }
+  ]
+}
+```
+
+- `members` contains the active members: the owner first, then in the order they were added. The family page needs only this request.
+- `GET /families/me/members` returns `{ "items": [] }` with the same content. `?archived=true` returns the archived ones instead. The list is not paged.
+- `PATCH /families/me` accepts `name`.
+- Creating a member needs `firstName` and `relationship` (`spouse`, `child` or `other`). `lastName` and `dateOfBirth` are optional.
+- Updating accepts the same fields. For the owner's profile, `relationship` is refused with `VALIDATION_ERROR`; the other fields can be changed.
+- `DELETE` never removes data. An archived member is no longer found under `/members/:id`, except by `restore`.
+
+### Members of records
+
+Visits, expenses and files contain `member`, also when that person is archived:
+
+```json
+{ "member": { "id": "66f0c0a1b2c3d4e5f6a7b901", "firstName": "Ann", "lastName": "Novak", "isArchived": false } }
+```
+
+| Request | Rule |
+|---|---|
+| `memberId` in a filter | Limits a list or total to one member, who may be archived. Without it, the whole family. An unknown one gives an empty list |
+| `familyMemberId` in a body | An active member of the own family. Otherwise 422 `REFERENCE_NOT_FOUND`, or 409 `MEMBER_ARCHIVED` |
+| A record of an archived member | Can be read, corrected and deleted. Nothing can be added to it or linked with it |
+
+`byMember`, in the dashboard and the expense summary, has one entry per member and currency, in the order of the family. It includes archived members and leaves out who has no expenses. Per currency, the entries add up to `totalsByCurrency`:
+
+```json
+[{ "member": { "id": "66f0c0a1b2c3d4e5f6a7b901", "firstName": "Ann", "lastName": "Novak", "isArchived": false }, "currency": "EUR", "total": "400.00", "count": 1 }]
+```
+
+`GET /treatments` and `GET /appointments` are not planned. Treatments are part of visits, and appointments do not exist.
+
+### New error codes
+
+| Code | HTTP | MCP | Meaning |
+|---|---|---|---|
+| `OWNER_NOT_ARCHIVABLE` | 409 | No | The owner's profile cannot be archived |
+| `MEMBER_ARCHIVED` | 409 | Yes | New records cannot be added for an archived member |
+
+An unknown member and a member of another family give the same answer: 404 in an address, `REFERENCE_NOT_FOUND` in a body, and an empty list for a filter.

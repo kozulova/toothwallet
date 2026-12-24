@@ -8,6 +8,8 @@ Toothwallet is a personal dental history and expense tracking application. A per
 
 Category: consumer personal health record and expense tracking.
 
+> **Changed since:** Toothwallet is now a dental record for a **family**. One person signs in with Google and manages the records of everyone: their own, a spouse's, children's and others'. Family members have no accounts. See [Family management](ARCHITECTURE.md#14-family-management). The rest of this document describes the first version for a single person, including "Excluded" below.
+
 ## The problem
 
 Dental records belong to clinics, not patients. Someone who changes dentist, moves country or combines several clinics ends up with receipts in email, X-rays on a USB stick and no answer to simple questions:
@@ -29,7 +31,7 @@ Initial market: international. Initial language: English, with other languages p
 
 ## What it does
 
-1. **Dental history.** Visits with date, clinic, dentist, notes and any number of treatments, each linked to specific teeth (FDI numbering, permanent teeth).
+1. **Dental history.** Visits with date, clinic, dentist, notes and any number of treatments, each linked to specific teeth (FDI numbering).
 2. **Expenses.** Amount, ISO 4217 currency, date and category, optionally linked to a visit. Totals are always shown per currency.
 3. **Clinics.** Name, address and phone, linked to visits and expenses.
 4. **Documents.** X-rays, receipts, treatment plans, PDFs and images.
@@ -68,7 +70,7 @@ This is a learning and portfolio MVP for a single local user.
 |---|---|
 | Currency conversion | Separate totals per currency |
 | Refunds and insurance reimbursements | Expenses are gross amounts paid, always above zero |
-| Primary (baby) teeth, tooth surfaces | Permanent teeth 11–48; surfaces can go in the description |
+| Tooth surfaces | Can go in the description. Baby teeth were added later |
 | DICOM and HEIC files | PDF, JPEG, PNG and WebP |
 | Editing or deleting records through an AI agent | Agents read and create; edits happen in the web app |
 | Offline data entry | The PWA is installable but needs the local API running |

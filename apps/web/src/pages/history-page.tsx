@@ -1,4 +1,4 @@
-import { TREATMENT_TYPES } from '@toothwallet/domain';
+import { PERMANENT_TEETH, PRIMARY_TEETH, TREATMENT_TYPES } from '@toothwallet/domain';
 import type { VisitDto } from '@toothwallet/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,9 @@ import { ShowMore } from '@/components/list-parts';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useClinics } from '@/features/clinics/api';
+import { MemberFilter } from '@/features/family/member-select';
+import { memberName } from '@/features/family/use-member-labels';
+import { useEveryone } from '@/features/family/use-members';
 import { useVisits } from '@/features/visits/api';
 import { DeleteVisit } from '@/features/visits/delete-visit';
 import { HistoryHeader } from '@/features/visits/history-header';
@@ -22,17 +25,20 @@ import { VisitCard } from '@/features/visits/visit-card';
 import { useFilters } from '@/hooks/use-filters';
 import { useLabels } from '@/hooks/use-labels';
 
-const FILTERS = ['from', 'to', 'clinicId', 'treatmentType', 'toothNumber'] as const;
-const QUADRANTS = [
-  { side: 'upperRight', first: 11 },
-  { side: 'upperLeft', first: 21 },
-  { side: 'lowerLeft', first: 31 },
-  { side: 'lowerRight', first: 41 },
-] as const;
+const FILTERS = ['memberId', 'from', 'to', 'clinicId', 'treatmentType', 'toothNumber'] as const;
+const SIDES = ['upperRight', 'upperLeft', 'lowerLeft', 'lowerRight'] as const;
+const TEETH_BY_SIDE = [PERMANENT_TEETH, PRIMARY_TEETH].flatMap((teeth) =>
+  SIDES.map((side, index) => ({
+    side,
+    isPrimary: teeth === PRIMARY_TEETH,
+    teeth: teeth.slice((index * teeth.length) / 4, ((index + 1) * teeth.length) / 4),
+  })),
+);
 
 export function Component() {
   const { t } = useTranslation();
   const labels = useLabels();
+  const { everyone } = useEveryone();
   const { filters, setFilters, clearFilters, isFiltered } = useFilters(FILTERS);
   const visits = useVisits(filters);
   const clinics = useClinics().data ?? [];
@@ -41,7 +47,14 @@ export function Component() {
   const treatment = TREATMENT_TYPES.find((type) => type === filters.treatmentType);
   const tooth = Number(filters.toothNumber);
 
+  const member = everyone.find(({ id }) => id === filters.memberId);
+
   const active: ActiveFilter[] = [
+    {
+      key: 'memberId',
+      label: filters.memberId && (member ? memberName(member) : t('family.member')),
+      onRemove: () => setFilters({ memberId: undefined }),
+    },
     {
       key: 'dates',
       label: rangeLabel,
@@ -77,6 +90,10 @@ export function Component() {
       ) : (
         <>
           <FilterBar active={active} onClear={clearFilters}>
+            <MemberFilter
+              value={filters.memberId}
+              onValueChange={(memberId) => setFilters({ memberId })}
+            />
             <DateRangeFilter from={filters.from} to={filters.to} onRangeChange={setFilters} />
             <FilterSelect
               label={t('expenses.clinic')}
@@ -105,9 +122,16 @@ export function Component() {
               value={filters.toothNumber}
               onValueChange={(toothNumber) => setFilters({ toothNumber })}
             >
-              {QUADRANTS.map(({ side, first }) => (
-                <optgroup key={side} label={t(`teeth.sides.${side}`)}>
-                  {Array.from({ length: 8 }, (_, index) => first + index).map((number) => (
+              {TEETH_BY_SIDE.map(({ side, isPrimary, teeth }) => (
+                <optgroup
+                  key={teeth[0]}
+                  label={
+                    isPrimary
+                      ? t('teeth.babySide', { side: t(`teeth.sides.${side}`).toLowerCase() })
+                      : t(`teeth.sides.${side}`)
+                  }
+                >
+                  {teeth.map((number) => (
                     <option key={number} value={number}>
                       {labels.tooth(number)}
                     </option>

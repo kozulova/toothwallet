@@ -1,10 +1,13 @@
-import { isPermanentTooth, toothName } from '@toothwallet/domain';
+import { isTooth, toothName } from '@toothwallet/domain';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 
 import { ShowMore } from '@/components/list-parts';
 import { PageHeader } from '@/components/page-header';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/states';
+import { FamilyState } from '@/features/family/family-state';
+import { memberName } from '@/features/family/use-member-labels';
+import { ownerId, useEveryone } from '@/features/family/use-members';
 import { useToothHistory } from '@/features/teeth/api';
 import { useLabels } from '@/hooks/use-labels';
 
@@ -12,23 +15,31 @@ import { NotFoundPage } from './not-found-page';
 
 export function Component() {
   const toothNumber = Number(useParams().toothNumber);
-  return isPermanentTooth(toothNumber) ? (
-    <ToothHistory toothNumber={toothNumber} />
-  ) : (
-    <NotFoundPage />
+  const memberId = useSearchParams()[0].get('memberId');
+  if (!isTooth(toothNumber)) return <NotFoundPage />;
+
+  return (
+    <FamilyState>
+      {(family) => (
+        <ToothHistory toothNumber={toothNumber} memberId={memberId ?? ownerId(family)} />
+      )}
+    </FamilyState>
   );
 }
 
-function ToothHistory({ toothNumber }: { toothNumber: number }) {
+function ToothHistory({ toothNumber, memberId }: { toothNumber: number; memberId: string }) {
   const { t } = useTranslation();
   const labels = useLabels();
-  const history = useToothHistory(toothNumber);
+  const history = useToothHistory(toothNumber, memberId);
+  const { everyone, isShared } = useEveryone();
+  const member = isShared && everyone.find(({ id }) => id === memberId);
 
   return (
     <>
       <PageHeader
         title={`${toothNumber}, ${toothName(toothNumber)}`}
-        backTo={{ to: '/history/teeth', label: t('history.teeth') }}
+        subtitle={member && memberName(member)}
+        backTo={{ to: `/history/teeth?memberId=${memberId}`, label: t('history.teeth') }}
       />
       {history.isPending ? (
         <LoadingRows className="h-20" />

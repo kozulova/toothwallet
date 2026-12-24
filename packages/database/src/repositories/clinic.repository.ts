@@ -23,26 +23,26 @@ import {
 export class MongoClinicRepository implements ClinicRepository {
   constructor(private readonly model: Model<ClinicDocument>) {}
 
-  async create(ownerId: string, fields: ClinicFields & { source: RecordSource }): Promise<Clinic> {
+  async create(familyId: string, fields: ClinicFields & { source: RecordSource }): Promise<Clinic> {
     const document = await validated(() =>
-      this.model.create({ ...fields, ownerId: requireId(ownerId) }),
+      this.model.create({ ...fields, familyId: requireId(familyId) }),
     );
     return toClinic(document);
   }
 
-  async findById(ownerId: string, id: string): Promise<Clinic | null> {
-    const document = await this.find(ownerId, id);
+  async findById(familyId: string, id: string): Promise<Clinic | null> {
+    const document = await this.find(familyId, id);
     return document && toClinic(document);
   }
 
-  async findByIds(ownerId: string, ids: readonly string[]): Promise<Clinic[]> {
-    const documents = await this.model.find({ _id: anyOf(ids), ownerId: requireId(ownerId) });
+  async findByIds(familyId: string, ids: readonly string[]): Promise<Clinic[]> {
+    const documents = await this.model.find({ _id: anyOf(ids), familyId: requireId(familyId) });
     return documents.map(toClinic);
   }
 
-  async list(ownerId: string, { search }: ClinicFilter, page: PageRequest): Promise<Page<Clinic>> {
+  async list(familyId: string, { search }: ClinicFilter, page: PageRequest): Promise<Page<Clinic>> {
     const filter = {
-      ownerId: requireId(ownerId),
+      familyId: requireId(familyId),
       ...(search !== undefined && {
         name: trusted({ $regex: escapeRegex(String(search)), $options: 'i' }),
       }),
@@ -59,32 +59,32 @@ export class MongoClinicRepository implements ClinicRepository {
   }
 
   async update(
-    ownerId: string,
+    familyId: string,
     id: string,
     changes: Partial<ClinicFields>,
   ): Promise<Clinic | null> {
-    const document = await this.find(ownerId, id);
+    const document = await this.find(familyId, id);
     if (!document) return null;
 
     await validated(() => document.set(definedOnly(changes)).save());
     return toClinic(document);
   }
 
-  async delete(ownerId: string, id: string): Promise<boolean> {
-    const result = await this.model.deleteOne({ _id: parseId(id), ownerId: requireId(ownerId) });
+  async delete(familyId: string, id: string): Promise<boolean> {
+    const result = await this.model.deleteOne({ _id: parseId(id), familyId: requireId(familyId) });
     return result.deletedCount === 1;
   }
 
-  private async find(ownerId: string, id: string) {
+  private async find(familyId: string, id: string) {
     const _id = parseId(id);
-    return _id ? this.model.findOne({ _id, ownerId: requireId(ownerId) }) : null;
+    return _id ? this.model.findOne({ _id, familyId: requireId(familyId) }) : null;
   }
 }
 
 function toClinic(document: ClinicDocument): Clinic {
   return {
     id: document._id.toHexString(),
-    ownerId: document.ownerId.toHexString(),
+    familyId: document.familyId.toHexString(),
     name: document.name,
     address: document.address,
     phone: document.phone,

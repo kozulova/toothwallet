@@ -1,9 +1,11 @@
-import type { Attachment, Clinic, DentalVisit, Expense } from '@toothwallet/domain';
+import type { Attachment, Clinic, DentalVisit, Expense, FamilyMember } from '@toothwallet/domain';
 import type {
   AttachmentDto,
   ClinicDto,
   CurrencyTotalDto,
   ExpenseDto,
+  MemberReferenceDto,
+  MemberTotalDto,
   TreatmentDto,
   VisitDetailDto,
   VisitDto,
@@ -15,17 +17,17 @@ import type { Repositories } from '../repositories.js';
  * Turns records into the responses that the web app and AI agents see, adding the data they need
  * from related records. Loads related records in batches, so a page costs a fixed number of queries.
  *
- * Fields are listed one by one on purpose: internal fields, such as ownerId and storageKey, cannot
+ * Fields are listed one by one on purpose: internal fields, such as familyId and storageKey, cannot
  * slip through.
  */
 export class RecordViews {
   constructor(private readonly repositories: Repositories) {}
 
-  async clinics(ownerId: string, clinics: readonly Clinic[]): Promise<ClinicDto[]> {
+  async clinics(familyId: string, clinics: readonly Clinic[]): Promise<ClinicDto[]> {
     const ids = clinics.map(({ id }) => id);
-    const visitCounts = await this.repositories.visits.countByClinic(ownerId, ids);
+    const visitCounts = await this.repositories.visits.countByClinic(familyId, ids);
     const totals = groupBy(
-      await this.repositories.expenses.totalsByClinic(ownerId, ids),
+      await this.repositories.expenses.totalsByClinic(familyId, ids),
       ({ clinicId }) => clinicId,
     );
 
@@ -47,20 +49,21 @@ export class RecordViews {
     });
   }
 
-  async clinic(ownerId: string, clinic: Clinic): Promise<ClinicDto> {
-    return only(await this.clinics(ownerId, [clinic]));
+  async clinic(familyId: string, clinic: Clinic): Promise<ClinicDto> {
+    return only(await this.clinics(familyId, [clinic]));
   }
 
-  async visits(ownerId: string, visits: readonly DentalVisit[]): Promise<VisitDto[]> {
+  async visits(familyId: string, visits: readonly DentalVisit[]): Promise<VisitDto[]> {
     const ids = visits.map(({ id }) => id);
-    const clinics = await this.clinicsById(ownerId, visits);
+    const clinics = await this.clinicsById(familyId, visits);
+    const memberOf = await this.members(familyId, visits);
     const totals = groupBy(
-      await this.repositories.expenses.totalsByVisit(ownerId, ids),
+      await this.repositories.expenses.totalsByVisit(familyId, ids),
       ({ visitId }) => visitId,
     );
-    const expenses = await this.repositories.expenses.listByVisits(ownerId, ids);
+    const expenses = await this.repositories.expenses.listByVisits(familyId, ids);
     const visitOfExpense = new Map(expenses.map(({ id, visitId }) => [id, visitId]));
-    const files = await this.repositories.attachments.listByLinks(ownerId, {
+    const files = await this.repositories.attachments.listByLinks(familyId, {
       visitIds: ids,
       expenseIds: [...visitOfExpense.keys()],
     });
@@ -73,6 +76,7 @@ export class RecordViews {
       const totalsByCurrency = toTotals(totals.get(visit.id));
       return {
         id: visit.id,
+        member: memberOf(visit),
         visitDate: visit.visitDate,
         clinic: clinicReference(clinics, visit.clinicId),
         dentist: visit.dentist,
@@ -88,21 +92,21 @@ export class RecordViews {
     });
   }
 
-  async visitDetail(ownerId: string, visit: DentalVisit): Promise<VisitDetailDto> {
-    return only(await this.visitDetails(ownerId, [visit]));
+  async visitDetail(familyId: string, visit: DentalVisit): Promise<VisitDetailDto> {
+    return only(await this.visitDetails(familyId, [visit]));
   }
 
-  async visitDetails(ownerId: string, visits: readonly DentalVisit[]): Promise<VisitDetailDto[]> {
+  async visitDetails(familyId: string, visits: readonly DentalVisit[]): Promise<VisitDetailDto[]> {
     const ids = visits.map(({ id }) => id);
-    const summaries = await this.visits(ownerId, visits);
-    const clinics = await this.clinicsById(ownerId, visits);
+    const summaries = await this.visits(familyId, visits);
+    const clinics = await this.clinicsById(familyId, visits);
     const expenses = await this.expenses(
-      ownerId,
-      await this.repositories.expenses.listByVisits(ownerId, ids),
+      familyId,
+      await this.repositories.expenses.listByVisits(familyId, ids),
     );
     const expensesByVisit = groupBy(expenses, ({ visit }) => visit?.id);
     const visitOfExpense = new Map(expenses.map(({ id, visit }) => [id, visit?.id]));
-    const files = await this.repositories.attachments.listByLinks(ownerId, {
+    const files = await this.repositories.attachments.listByLinks(familyId, {
       visitIds: ids,
       expenseIds: [...visitOfExpense.keys()],
     });
@@ -110,6 +114,7 @@ export class RecordViews {
       files,
       ({ visitId, expenseId }) => visitId ?? visitOfExpense.get(expenseId ?? ''),
     );
+    const fileViews = byId(await this.attachments(familyId, files));
 
     return visits.map((visit, index) => {
       const clinic = visit.clinicId ? clinics.get(visit.clinicId) : undefined;
@@ -119,17 +124,18 @@ export class RecordViews {
           ? { id: clinic.id, name: clinic.name, address: clinic.address, phone: clinic.phone }
           : null,
         expenses: expensesByVisit.get(visit.id) ?? [],
-        attachments: (filesByVisit.get(visit.id) ?? []).map(toAttachmentDto),
+        attachments: (filesByVisit.get(visit.id) ?? []).map(({ id }) => fileViews.get(id)!),
       };
     });
   }
 
-  async expenses(ownerId: string, expenses: readonly Expense[]): Promise<ExpenseDto[]> {
+  async expenses(familyId: string, expenses: readonly Expense[]): Promise<ExpenseDto[]> {
     const visits = byId(
-      await this.repositories.visits.findByIds(ownerId, uniqueIds(expenses, 'visitId')),
+      await this.repositories.visits.findByIds(familyId, uniqueIds(expenses, 'visitId')),
     );
-    const clinics = await this.clinicsById(ownerId, [...expenses, ...visits.values()]);
-    const files = await this.repositories.attachments.listByLinks(ownerId, {
+    const clinics = await this.clinicsById(familyId, [...expenses, ...visits.values()]);
+    const memberOf = await this.members(familyId, expenses);
+    const files = await this.repositories.attachments.listByLinks(familyId, {
       expenseIds: expenses.map(({ id }) => id),
     });
     const filesOf = groupBy(files, ({ expenseId }) => expenseId);
@@ -138,6 +144,7 @@ export class RecordViews {
       const visit = expense.visitId ? visits.get(expense.visitId) : undefined;
       return {
         id: expense.id,
+        member: memberOf(expense),
         paymentDate: expense.paymentDate,
         amount: expense.amount,
         currency: expense.currency,
@@ -153,17 +160,83 @@ export class RecordViews {
     });
   }
 
-  async expense(ownerId: string, expense: Expense): Promise<ExpenseDto> {
-    return only(await this.expenses(ownerId, [expense]));
+  async expense(familyId: string, expense: Expense): Promise<ExpenseDto> {
+    return only(await this.expenses(familyId, [expense]));
+  }
+
+  async attachments(
+    familyId: string,
+    attachments: readonly Attachment[],
+  ): Promise<AttachmentDto[]> {
+    const memberOf = await this.members(familyId, attachments);
+
+    return attachments.map((attachment) => ({
+      id: attachment.id,
+      member: memberOf(attachment),
+      kind: attachment.kind,
+      visitId: attachment.visitId,
+      expenseId: attachment.expenseId,
+      fileName: attachment.fileName,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+      createdAt: attachment.createdAt.toISOString(),
+    }));
+  }
+
+  async attachment(familyId: string, attachment: Attachment): Promise<AttachmentDto> {
+    return only(await this.attachments(familyId, [attachment]));
+  }
+
+  /** The owner first, then in the order they were added. Never by amount, see BR-1. */
+  async memberTotals(
+    familyId: string,
+    totals: readonly (CurrencyTotalDto & { familyMemberId: string })[],
+  ): Promise<MemberTotalDto[]> {
+    const ids = uniqueIds(totals, 'familyMemberId');
+    const members = (await this.repositories.familyMembers.findByIds(familyId, ids)).sort(
+      (a, b) =>
+        Number(b.relationship === 'self') - Number(a.relationship === 'self') ||
+        a.createdAt.getTime() - b.createdAt.getTime(),
+    );
+    const totalsOf = groupBy(totals, ({ familyMemberId }) => familyMemberId);
+
+    return members.flatMap((member) =>
+      toTotals(totalsOf.get(member.id)).map((total) => ({
+        member: toMemberReference(member),
+        ...total,
+      })),
+    );
+  }
+
+  /** Loads the members of these records and returns a function that names the one of a record. */
+  private async members(familyId: string, records: readonly { familyMemberId: string }[]) {
+    const ids = uniqueIds(records, 'familyMemberId');
+    const members = byId(await this.repositories.familyMembers.findByIds(familyId, ids));
+
+    return ({ familyMemberId }: { familyMemberId: string }): MemberReferenceDto => {
+      const member = members.get(familyMemberId);
+      // Members are never deleted.
+      if (!member) throw new Error('A record belongs to a family member who does not exist.');
+      return toMemberReference(member);
+    };
   }
 
   async clinicsById(
-    ownerId: string,
+    familyId: string,
     records: readonly { clinicId: string | null }[],
   ): Promise<Map<string, Clinic>> {
-    return byId(await this.repositories.clinics.findByIds(ownerId, uniqueIds(records, 'clinicId')));
+    return byId(
+      await this.repositories.clinics.findByIds(familyId, uniqueIds(records, 'clinicId')),
+    );
   }
 }
+
+export const toMemberReference = (member: FamilyMember): MemberReferenceDto => ({
+  id: member.id,
+  firstName: member.firstName,
+  lastName: member.lastName,
+  isArchived: member.archivedAt !== null,
+});
 
 export function clinicReference(clinics: Map<string, Clinic>, clinicId: string | null) {
   const clinic = clinicId ? clinics.get(clinicId) : undefined;
@@ -177,19 +250,6 @@ export function toTreatmentDto(treatment: DentalVisit['treatments'][number]): Tr
     description: treatment.description,
     toothNumbers: treatment.toothNumbers,
     toothSystem: treatment.toothSystem,
-  };
-}
-
-export function toAttachmentDto(attachment: Attachment): AttachmentDto {
-  return {
-    id: attachment.id,
-    kind: attachment.kind,
-    visitId: attachment.visitId,
-    expenseId: attachment.expenseId,
-    fileName: attachment.fileName,
-    mimeType: attachment.mimeType,
-    size: attachment.size,
-    createdAt: attachment.createdAt.toISOString(),
   };
 }
 

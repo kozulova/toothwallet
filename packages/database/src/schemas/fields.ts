@@ -17,7 +17,10 @@ export const oneOf = <const T extends string>(values: readonly T[]) => [...value
 
 // Messages name the rule but never the value, because values can be medical or personal data.
 
-export const ownerId = { type: Schema.Types.ObjectId, required: true, immutable: true } as const;
+export const familyId = { type: Schema.Types.ObjectId, required: true, immutable: true } as const;
+
+/** Whose treatment it is about. Can be corrected later. */
+export const familyMemberId = { type: Schema.Types.ObjectId, required: true } as const;
 
 export const source = {
   type: String,
@@ -49,8 +52,19 @@ export const optionalText = (max: number) =>
     set: (value: unknown) => (typeof value === 'string' ? value.trim() || null : value),
   }) as const;
 
+const DATE_MESSAGE = 'must be a real date from 1900 onwards';
+
 export const calendarDate = {
   type: String,
   required: true,
-  validate: { validator: isCalendarDate, message: 'must be a real date from 1900 onwards' },
+  validate: { validator: isCalendarDate, message: DATE_MESSAGE },
+} as const;
+
+export const optionalCalendarDate = {
+  type: String,
+  default: null,
+  validate: {
+    validator: (date: string | null) => date === null || isCalendarDate(date),
+    message: DATE_MESSAGE,
+  },
 } as const;

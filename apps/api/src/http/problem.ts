@@ -10,8 +10,22 @@ const PROBLEMS: Record<ErrorCode, { status: number; title: string }> = {
   FILE_TOO_LARGE: { status: 413, title: 'File too large' },
   UNSUPPORTED_FILE_TYPE: { status: 415, title: 'File type not supported' },
   REFERENCE_NOT_FOUND: { status: 422, title: 'Linked record not found' },
+  GOOGLE_SIGN_IN_FAILED: { status: 401, title: 'Sign-in failed' },
+  GOOGLE_UNAVAILABLE: { status: 503, title: 'Google unavailable' },
+  ACCOUNT_CONFLICT: { status: 409, title: 'Account conflict' },
+  UNAUTHENTICATED: { status: 401, title: 'Not signed in' },
+  REFRESH_CONFLICT: { status: 409, title: 'Session just refreshed' },
+  OWNER_NOT_ARCHIVABLE: { status: 409, title: 'Owner cannot be archived' },
+  MEMBER_ARCHIVED: { status: 409, title: 'Family member is archived' },
+  TOO_MANY_REQUESTS: { status: 429, title: 'Too many requests' },
   INTERNAL_ERROR: { status: 500, title: 'Internal error' },
 };
+
+/** Raised where a guard refuses an Origin. */
+export class ForbiddenOriginError extends Error {
+  override readonly name = 'ForbiddenOriginError';
+  override readonly message = 'This Origin is missing or not in ALLOWED_ORIGINS.';
+}
 
 /** Sends an error in the format documented in docs/API_SPEC.md. */
 export function sendProblem(

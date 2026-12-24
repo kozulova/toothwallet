@@ -14,13 +14,14 @@ function errors(schema: ZodType, input: unknown): string[] {
     : toFieldErrors(result.error.issues, input).map(({ path, code }) => `${path} ${code}`);
 }
 
+const ID = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const expense = {
+  familyMemberId: ID,
   paymentDate: '2026-12-01',
   amount: '10.50',
   currency: 'EUR',
   category: 'crown',
 };
-const ID = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 
 describe('field errors', () => {
   it('names every invalid field with a documented code', () => {
@@ -36,6 +37,7 @@ describe('field errors', () => {
     ).toEqual([
       'clinicId INVALID_FORMAT',
       'dentist.name REQUIRED',
+      'familyMemberId REQUIRED',
       'notes TOO_LONG',
       'treatments.0.description REQUIRED',
       'treatments.1.toothNumbers.1 INVALID_TOOTH',
@@ -51,8 +53,8 @@ describe('field errors', () => {
 });
 
 describe('visits', () => {
-  it('needs only a date', () => {
-    expect(errors(createVisitSchema, { visitDate: '2026-12-01' })).toEqual([]);
+  it('needs only a date and a family member', () => {
+    expect(errors(createVisitSchema, { visitDate: '2026-12-01', familyMemberId: ID })).toEqual([]);
   });
 
   it('accepts treatment IDs only when a visit is changed', () => {
@@ -77,6 +79,14 @@ describe('expenses', () => {
     [{ visitId: ID, clinicId: ID }, 'clinicId INVALID_VALUE'],
   ])('rejects %j', (change, error) => {
     expect(errors(createExpenseSchema, { ...expense, ...change })).toEqual([error]);
+  });
+
+  it('needs a family member, unless a visit says who it was', () => {
+    const { familyMemberId, ...unknown } = expense;
+    expect(familyMemberId).toBe(ID);
+    expect(errors(createExpenseSchema, unknown)).toEqual(['familyMemberId REQUIRED']);
+    expect(errors(createExpenseSchema, { ...unknown, visitId: ID })).toEqual([]);
+    expect(errors(createExpenseSchema, {})).toContain('familyMemberId REQUIRED');
   });
 
   it('checks both links when an expense is changed', () => {

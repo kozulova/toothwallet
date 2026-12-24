@@ -6,6 +6,9 @@ import { type ActiveFilter, FilterBar, FilterSelect } from '@/components/filter-
 import { ShowMore } from '@/components/list-parts';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { MemberFilter } from '@/features/family/member-select';
+import { memberName } from '@/features/family/use-member-labels';
+import { useEveryone } from '@/features/family/use-members';
 import { AddFilesDialog } from '@/features/files/add-files-dialog';
 import { useFiles } from '@/features/files/api';
 import { FileList } from '@/features/files/file-list';
@@ -13,18 +16,28 @@ import { HistoryHeader } from '@/features/visits/history-header';
 import { useFilters } from '@/hooks/use-filters';
 import { useLabels } from '@/hooks/use-labels';
 
-const FILTERS = ['kind', 'linked'] as const;
+const FILTERS = ['memberId', 'kind', 'linked'] as const;
 
 export function Component() {
   const { t } = useTranslation();
   const labels = useLabels();
+  const { everyone } = useEveryone();
   const { filters, setFilters, clearFilters, isFiltered } = useFilters(FILTERS);
   const files = useFiles(filters);
   const [isAdding, setAdding] = useState(false);
   const kind = ATTACHMENT_KINDS.find((name) => name === filters.kind);
   const isEmpty = files.isSuccess && files.totalItems === 0;
 
+  const member = everyone.find(({ id }) => id === filters.memberId);
+
   const active: ActiveFilter[] = [];
+  if (filters.memberId) {
+    active.push({
+      key: 'memberId',
+      label: member ? memberName(member) : t('family.member'),
+      onRemove: () => setFilters({ memberId: undefined }),
+    });
+  }
   if (kind) {
     active.push({
       key: 'kind',
@@ -54,6 +67,10 @@ export function Component() {
         <>
           <div className="mb-4">{addFile}</div>
           <FilterBar active={active} onClear={clearFilters}>
+            <MemberFilter
+              value={filters.memberId}
+              onValueChange={(memberId) => setFilters({ memberId })}
+            />
             <FilterSelect
               label={t('files.kind')}
               value={filters.kind}

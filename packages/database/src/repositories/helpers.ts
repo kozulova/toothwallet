@@ -1,6 +1,14 @@
 import type { DateRange, PageRequest } from '@toothwallet/application';
-import { DomainError, type FieldError, validationError } from '@toothwallet/domain';
-import { Error as MongooseError, trusted, Types } from 'mongoose';
+import {
+  DomainError,
+  DuplicateRecordError,
+  type FieldError,
+  validationError,
+} from '@toothwallet/domain';
+import { Error as MongooseError, mongo, trusted, Types } from 'mongoose';
+
+/** MongoDB's code for a violated unique index. */
+const DUPLICATE_KEY = 11_000;
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
@@ -9,7 +17,7 @@ export function parseId(id: string): Types.ObjectId | undefined {
   return typeof id === 'string' && OBJECT_ID.test(id) ? new Types.ObjectId(id) : undefined;
 }
 
-/** For owners, filters and references: a malformed ID is a mistake. */
+/** For families, filters and references: a malformed ID is a mistake. */
 export function requireId(id: string): Types.ObjectId {
   const objectId = parseId(id);
   if (!objectId) throw new DomainError('VALIDATION_ERROR', 'An ID is not valid.');
@@ -76,6 +84,18 @@ export async function validated<T>(write: () => Promise<T>): Promise<T> {
       error instanceof MongooseError.StrictModeError
     ) {
       throw validationError(invalid(error.path, 'is not valid'));
+    }
+    throw error;
+  }
+}
+
+/** Like `validated`, and turns a violated unique index into a DuplicateRecordError. */
+export async function refuseDuplicates<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await validated(write);
+  } catch (error) {
+    if (error instanceof mongo.MongoServerError && error.code === DUPLICATE_KEY) {
+      throw new DuplicateRecordError();
     }
     throw error;
   }

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Segmented } from '@/components/segmented';
 import { sortTotals } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
-import { cn } from '@/lib/utils';
 
 /**
  * Shows something for one currency at a time, because amounts in different currencies cannot be
@@ -32,26 +32,12 @@ export function CurrencySwitch({
   return (
     <>
       {sorted.length > 1 && (
-        <div
-          role="group"
-          aria-label={t('expenses.currency')}
-          className="flex w-fit max-w-full flex-wrap gap-1 rounded-md bg-accent p-1"
-        >
-          {sorted.map((currency) => (
-            <button
-              key={currency}
-              type="button"
-              aria-pressed={currency === current}
-              onClick={() => onChoose(currency)}
-              className={cn(
-                'min-h-9 min-w-14 rounded-sm px-3 text-sm',
-                currency === current && 'bg-background font-semibold',
-              )}
-            >
-              {currency}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('expenses.currency')}
+          options={sorted.map((currency) => ({ value: currency, label: currency }))}
+          value={current}
+          onValueChange={onChoose}
+        />
       )}
       {children(current)}
     </>

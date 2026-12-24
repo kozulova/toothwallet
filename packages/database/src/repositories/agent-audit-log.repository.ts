@@ -8,12 +8,12 @@ import { requireId, toReference, validated } from './helpers.js';
 export class MongoAgentAuditLogRepository implements AgentAuditLogRepository {
   constructor(private readonly model: Model<AgentAuditLogDocument>) {}
 
-  async append(ownerId: string, entry: Omit<AgentAuditLog, 'id' | 'ownerId'>): Promise<void> {
+  async append(familyId: string, entry: Omit<AgentAuditLog, 'id' | 'familyId'>): Promise<void> {
     await validated(() =>
       this.model.create({
         ...entry,
         resourceId: toReference(entry.resourceId),
-        ownerId: requireId(ownerId),
+        familyId: requireId(familyId),
       }),
     );
   }

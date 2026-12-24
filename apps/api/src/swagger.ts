@@ -6,7 +6,11 @@ import { PRODUCT } from '@toothwallet/shared';
 export function setupSwagger(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle(`${PRODUCT.name} API`)
-    .setDescription(`${PRODUCT.tagline} Local use only: there is no authentication.`)
+    .setDescription(`${PRODUCT.tagline} Local use only.`)
+    .addBearerAuth()
+    // All endpoints need the access token, except those that say so in their description.
+    .addSecurityRequirements('bearer')
+    .addCookieAuth('toothwallet_refresh')
     .setVersion(PRODUCT.version)
     .build();
 

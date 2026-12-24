@@ -3,6 +3,7 @@ import {
   type CreateExpenseInput,
   createExpenseSchema,
   type ExpenseDto,
+  type FamilyDto,
   type VisitDto,
 } from '@toothwallet/shared';
 import { useId, useState } from 'react';
@@ -14,6 +15,9 @@ import { MoneyText } from '@/components/money';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { ClinicCombobox } from '@/features/clinics/clinic-combobox';
+import { FamilyState } from '@/features/family/family-state';
+import { MemberField } from '@/features/family/member-select';
+import { onlyMemberId, useMemberName } from '@/features/family/use-members';
 import { useFiles } from '@/features/files/api';
 import { FileList } from '@/features/files/file-list';
 import { FileUploader } from '@/features/files/file-uploader';
@@ -32,12 +36,13 @@ import { CurrencyCombobox } from './currency-combobox';
 interface ExpenseFormProps {
   expense?: ExpenseDto;
   /** Links a new expense to this visit and copies its date. */
-  visit?: Pick<VisitDto, 'id' | 'visitDate' | 'clinic'>;
+  visit?: Pick<VisitDto, 'id' | 'member' | 'visitDate' | 'clinic'>;
   onSaved: (expense: ExpenseDto) => void;
   onCancel: () => void;
 }
 
 interface Values {
+  familyMemberId: string;
   amount: string;
   currency: string;
   paymentDate: string;
@@ -50,6 +55,8 @@ interface Values {
 const resolver = schemaResolver<Values, CreateExpenseInput>({
   schema: createExpenseSchema,
   toInput: (values) => ({
+    // An expense of a visit always belongs to the person who was treated.
+    ...(!values.visitId && { familyMemberId: values.familyMemberId || undefined }),
     paymentDate: values.paymentDate || undefined,
     amount: values.amount.trim() ? toDecimalText(values.amount) : undefined,
     currency: values.currency,
@@ -67,12 +74,24 @@ const resolver = schemaResolver<Values, CreateExpenseInput>({
   ],
 });
 
-export function ExpenseForm({ expense, visit, onSaved, onCancel }: ExpenseFormProps) {
+export const ExpenseForm = (props: ExpenseFormProps) => (
+  <FamilyState>{(family) => <LoadedForm {...props} family={family} />}</FamilyState>
+);
+
+function LoadedForm({
+  expense,
+  visit,
+  family,
+  onSaved,
+  onCancel,
+}: ExpenseFormProps & { family: FamilyDto }) {
   const { currency } = useSettings();
   const linkedVisit = expense?.visit ?? visit;
+  const member = (expense ?? visit)?.member;
   const form = useForm<Values, unknown, CreateExpenseInput>({
     mode: 'onTouched',
     defaultValues: {
+      familyMemberId: (expense ?? visit)?.member.id ?? onlyMemberId(family) ?? '',
       amount: expense?.amount ?? '',
       currency: expense?.currency ?? currency,
       paymentDate: expense?.paymentDate ?? visit?.visitDate ?? today(),
@@ -89,9 +108,11 @@ export function ExpenseForm({ expense, visit, onSaved, onCancel }: ExpenseFormPr
       <Fields
         form={form}
         id={expense?.id}
+        member={expense?.member}
         linkedClinic={expense?.clinic}
         linkedVisit={
-          linkedVisit && { ...linkedVisit, clinic: expense?.clinic ?? visit?.clinic ?? null }
+          linkedVisit &&
+          member && { ...linkedVisit, member, clinic: expense?.clinic ?? visit?.clinic ?? null }
         }
         onSaved={onSaved}
         onCancel={onCancel}
@@ -103,6 +124,7 @@ export function ExpenseForm({ expense, visit, onSaved, onCancel }: ExpenseFormPr
 function Fields({
   form,
   id,
+  member,
   linkedClinic,
   linkedVisit,
   onSaved,
@@ -110,8 +132,9 @@ function Fields({
 }: Pick<ExpenseFormProps, 'onSaved' | 'onCancel'> & {
   form: UseFormReturn<Values, unknown, CreateExpenseInput>;
   id: string | undefined;
+  member: ExpenseDto['member'] | undefined;
   linkedClinic: ExpenseDto['clinic'] | undefined;
-  linkedVisit: Pick<VisitDto, 'id' | 'visitDate' | 'clinic'> | undefined;
+  linkedVisit: Pick<VisitDto, 'id' | 'member' | 'visitDate' | 'clinic'> | undefined;
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
@@ -121,6 +144,7 @@ function Fields({
   const reportNotStored = useReportNotStored();
   const { leave, question } = useUnsavedChanges({ hasOther: uploads.hasFilesToSend });
   const [hasFailed, setFailed] = useState(false);
+  const nameOfMember = useMemberName();
   const { register, control } = form;
   const [amount, currency, visitId] = useWatch({
     control,
@@ -131,6 +155,8 @@ function Fields({
   const chosenVisit =
     visits.data?.find((visit) => visit.id === visitId) ??
     (linkedVisit?.id === visitId ? linkedVisit : undefined);
+
+  const visitMember = chosenVisit && nameOfMember(chosenVisit.member);
 
   const submit = form.handleSubmit(async (input) => {
     setFailed(false);
@@ -238,6 +264,15 @@ function Fields({
           />
         )}
       </FormField>
+      {!visitId && <MemberField current={member} />}
+      {visitMember && (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium">{t('family.member')}</span>
+          <span className="text-muted-foreground">
+            {t('family.memberOfVisit', { name: visitMember })}
+          </span>
+        </div>
+      )}
       {visitId ? (
         <div className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium">{t('expenses.clinic')}</span>
@@ -273,7 +308,7 @@ function Fields({
           <span className="font-normal text-muted-foreground">({t('forms.optional')})</span>
         </h3>
         {id && <StoredFiles expenseId={id} />}
-        <FileUploader uploads={uploads} />
+        {!member?.isArchived && <FileUploader uploads={uploads} />}
       </section>
       {question}
     </Form>

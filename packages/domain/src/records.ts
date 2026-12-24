@@ -78,8 +78,13 @@ export const MAX_EXPENSES_PER_DRAFT = 10;
 
 interface StoredRecord {
   id: string;
-  ownerId: string;
+  familyId: string;
   createdAt: Date;
+}
+
+/** A record about the treatment of one person. Clinics are shared by the family. */
+interface MemberRecord {
+  familyMemberId: string;
 }
 
 interface EditableRecord extends StoredRecord {
@@ -108,7 +113,7 @@ export interface Treatment {
   toothSystem: typeof TOOTH_SYSTEM;
 }
 
-export interface DentalVisit extends EditableRecord {
+export interface DentalVisit extends EditableRecord, MemberRecord {
   visitDate: string;
   clinicId: string | null;
   dentist: Dentist | null;
@@ -116,7 +121,8 @@ export interface DentalVisit extends EditableRecord {
   notes: string | null;
 }
 
-export interface Expense extends EditableRecord {
+/** Linked to a visit, it always has the member of that visit. */
+export interface Expense extends EditableRecord, MemberRecord {
   visitId: string | null;
   /** Only for an expense without a visit. Otherwise the visit's clinic applies. */
   clinicId: string | null;
@@ -128,8 +134,11 @@ export interface Expense extends EditableRecord {
   description: string | null;
 }
 
-/** Metadata only. The file itself is in file storage under `storageKey`. */
-export interface Attachment extends StoredRecord {
+/**
+ * Metadata only. The file itself is in file storage under `storageKey`. Linked to a visit or an
+ * expense, it always has the member of that record.
+ */
+export interface Attachment extends StoredRecord, MemberRecord {
   kind: AttachmentKind;
   visitId: string | null;
   expenseId: string | null;
@@ -162,7 +171,7 @@ export interface AgentDraft extends StoredRecord {
 /** Says what an agent did, never what the record contains. */
 export interface AgentAuditLog {
   id: string;
-  ownerId: string;
+  familyId: string;
   action: AuditAction;
   resourceType: AuditResourceType;
   /** Null when the operation failed before anything was created. */

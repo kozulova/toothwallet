@@ -81,6 +81,8 @@ One service per feature, each in its own folder:
 | `FileService` | Upload, open and delete files; find unused ones. Built only by `apps/api`, so the MCP server cannot reach file contents |
 | `DashboardService` | Overview page data |
 | `ExportService` | The dental history as one document, used by the JSON and the PDF export |
+| `UserService` | Finds or creates the user of a verified Google identity. Built only by `apps/api`, so the MCP server cannot reach it |
+| `SessionService` | Starts, refreshes and ends sessions. Also only in `apps/api` |
 | `HealthService` | Availability |
 | `DraftService` | Prepare, confirm and cancel records of AI agents |
 
@@ -92,7 +94,7 @@ One service per feature, each in its own folder:
 
 ```ts
 interface RequestContext {
-  ownerId: string;
+  familyId: string;
   source: 'web' | 'mcp';
 }
 
@@ -114,7 +116,7 @@ class VisitService {
 
 ### Ports
 
-`ClinicRepository`, `VisitRepository`, `ExpenseRepository`, `AttachmentRepository`, `AgentDraftRepository`, `AgentAuditLogRepository`, `DatabaseProbe`, `FileStorage`, `UnitOfWork`, `Clock`.
+`ClinicRepository`, `VisitRepository`, `ExpenseRepository`, `AttachmentRepository`, `AgentDraftRepository`, `AgentAuditLogRepository`, `UserRepository`, `SessionRepository`, `DatabaseProbe`, `FileStorage`, `UnitOfWork`, `Clock`.
 
 Repository ports, `UnitOfWork` and `DatabaseProbe` are implemented in `database`. `FileStorage` is implemented in `apps/api`, the only application that handles file contents; the MCP server reads attachment metadata only. The PDF has no port: `apps/api` turns the document of `ExportService` into pages, as another output format next to JSON.
 
@@ -149,13 +151,15 @@ Each entry point does four things only: parse input with a `shared` schema, buil
 
 **Web write:** form → `POST /api/v1/visits` → validation → `VisitService.create` → repository → MongoDB. TanStack Query then invalidates visits, statistics and teeth.
 
+**Google sign-in:** ID token → `POST /api/v1/auth/google` → `GoogleVerifier` checks it with Google's public keys → `UserService.signIn` → user. `GoogleVerifier` in `apps/api/src/auth` is the only code that knows Google. The error messages of Google's library contain the whole token, so only a fixed reason is logged. `TokenService` signs and checks the JWTs. Tokens, sessions and the protection against other websites are explained in [AUTHENTICATION.md](AUTHENTICATION.md).
+
 **AI write:** two phases, described in [MCP_SPEC.md](MCP_SPEC.md) and [ADR 0004](DECISIONS/0004-two-phase-ai-writes.md). Confirming calls the same `ClinicService`, `VisitService` and `ExpenseService` methods as the web app, inside one transaction.
 
 **Transactions.** `UnitOfWork.run(fn)` wraps a MongoDB transaction. It is used in two places: preparing, confirming and cancelling drafts, and deleting a visit or expense together with the links to it. Mongoose's `transactionAsyncLocalStorage` option carries the session, so repositories need no session argument. Operations inside a transaction run one after another, never with `Promise.all`.
 
 ## 6. Key design decisions
 
-The five decisions below have ADRs:
+These decisions have ADRs:
 
 | ADR | Decision |
 |---|---|
@@ -164,6 +168,8 @@ The five decisions below have ADRs:
 | [0003](DECISIONS/0003-mcp-server-architecture.md) | MCP as a separate process that reuses the application services |
 | [0004](DECISIONS/0004-two-phase-ai-writes.md) | Prepare and commit for every AI write |
 | [0005](DECISIONS/0005-local-single-user-mode.md) | Local single-user mode with an owner on every record |
+| [0006](DECISIONS/0006-google-sign-in.md) | Google sign-in with application sessions |
+| [0007](DECISIONS/0007-family-management.md) | One user manages one family (in progress) |
 
 The remaining questions from the brief:
 
@@ -186,7 +192,7 @@ File bytes go to local disk and metadata goes to MongoDB, behind a `FileStorage`
 | Base64 in documents | Hits the 16 MB document limit and slows every read |
 
 - `FileStorage` has the operations of object storage: `put`, `get` and `delete` by key, and `list` by prefix. `LocalFileStorage` is the only implementation. For Cloudflare R2 or S3, add a class with the same operations and choose it in `services.module.ts`; no service changes. Files would still be served through the API, not through public addresses.
-- Key: `<ownerId>/<random UUID>`, below `ATTACHMENTS_DIR`. The user's file name is metadata only and never part of a path. The folder has mode `700` and files `600`.
+- Key: `<familyId>/<random UUID>`, below `ATTACHMENTS_DIR`. The user's file name is metadata only and never part of a path. The folder has mode `700` and files `600`.
 - A file is accepted only if its extension, the type declared by the browser and its first bytes agree. The rules are in `packages/domain/src/files.ts`; the web app uses the same ones before uploading.
 - The limit of 20 MB is a constant in the same file, so the web app, the API and the messages cannot disagree. Uploads are held in memory while they are checked.
 - Upload: write the file, then the document. Delete: remove the document, then the file. A crash can leave an unused file but never a record pointing at nothing. `pnpm files:clean` finds unused files older than an hour and deletes them only with `--delete`.
@@ -205,18 +211,9 @@ Amounts are only ever checked, stored and summed, and MongoDB does the summing, 
 
 Integer minor units were the main alternative. They are equally exact, but every read, write and aggregation would need the currency's decimal places to be interpreted correctly.
 
-### Future authentication
+### Whose records
 
-Already in place in the MVP: `ownerId` on every record and at the front of every owner-scoped index, `RequestContext` in every service call, and repositories that require an owner.
-
-To add authentication later:
-
-1. Add a `users` module and collection.
-2. Replace the `requestContext` middleware in `apps/api` with one that reads the session.
-3. Replace the fixed context in `apps/mcp` with one derived from the authorized token, and add an HTTP transport.
-4. Assign the local owner's records to the first real user.
-
-Services, repositories and the data model stay as they are. Production security work such as rate limiting, audit logs and encryption would be planned at that point.
+Every record has a `familyId`, it is at the front of every index, and every repository method requires it. `RequestContext` carries it into every service call. The API finds it through the signed-in user, the MCP server in `LOCAL_OWNER_ID`. See [section 14](#14-family-management).
 
 ## 7. Web application
 
@@ -240,12 +237,12 @@ Screens and behavior are defined in [UI_UX_SPEC.md](UI_UX_SPEC.md), components i
   | `pages` | One file per screen, loaded when first opened |
   | `features/<name>` | Forms, lists and API hooks of one feature |
   | `components` | Shared components; `components/ui` holds shadcn/ui |
-  | `hooks`, `lib` | Shared hooks; API client, formatting, settings, form validation |
+  | `hooks`, `lib` | Shared hooks; API client, session, formatting, settings, form validation |
   | `testing` | Mock data and a fake API for tests |
 
 - Forms validate with the API's own Zod schemas through `schemaResolver`, so no rule is written twice. Form errors are codes that are translated where they are shown.
 - After any change, all loaded data is fetched again. Records appear in many places, and the data is local and small.
-- Server data lives in TanStack Query, form state in React Hook Form, filters in the URL. There is no global state library. Preferred currency, date format and theme are kept in `localStorage`, with defaults if it is unavailable; they could move to the server with user accounts.
+- Server data lives in TanStack Query, form state in React Hook Form, filters in the URL. There is no global state library. Who is signed in is kept in memory by `lib/session.ts`, see [AUTHENTICATION.md](AUTHENTICATION.md#in-the-web-app). Preferred currency, date format and theme are kept in `localStorage`, with defaults if it is unavailable.
 - The web app never adds or compares money. Totals come from the API.
 - UI text goes through `react-i18next` with one English file from the start. Dates and amounts are formatted with `Intl`.
 - The PWA caches the application shell only. API responses are never cached by the service worker, so dental data does not linger in browser storage. Without the API, the app shows a clear "not connected" state.
@@ -267,10 +264,11 @@ The MCP server logs to **stderr** only. On STDIO, stdout belongs to the protocol
 
 ## 10. Local safety
 
-There is no authentication, so reachability is the control. A web page in the same browser can still try to call `localhost`, which is why loopback alone is not enough.
+Signing in protects the records, and staying unreachable protects the rest: nothing is encrypted, and there is no HTTPS. A web page in the same browser can still try to call `localhost`, which is why loopback alone is not enough.
 
 | Measure | Protects against |
 |---|---|
+| Every endpoint needs an access token, unless it is marked `@Public()` | Other programs and accounts on this computer that call the API |
 | API and MongoDB bind to `127.0.0.1` | Other devices on the network |
 | `Host` header must be on an allowlist | DNS rebinding |
 | Requests that change data must have an allowed `Origin`, or none | Cross-site form posts, including file uploads |
@@ -289,7 +287,7 @@ The API must not be deployed to a public host in this form. [DEPLOYMENT.md](DEPL
 | Integration | Vitest, `mongodb-memory-server-core` replica set | Repositories, aggregations, transactions |
 | API | Vitest, Supertest | Status codes, error format, Host and Origin checks, uploads with real files, text of the PDF |
 | MCP | Vitest, MCP SDK client over STDIO | Tool contracts, two-phase flow, the user's answers, clean stdout |
-| Web | Vitest, Testing Library, a fake API | Forms, uploads, states and the tooth chart |
+| Web | Vitest, Testing Library, a fake API | Signing in, expired tokens, forms, uploads, states and the tooth chart |
 | End-to-end | Playwright | Main journeys at 360 and 1280 px |
 
 Most tests belong in `domain` and `application`, where they run in milliseconds.
@@ -341,14 +339,130 @@ All packages use ESM.
 | `ALLOWED_HOSTS` | `localhost:3000,127.0.0.1:3000,localhost:5173` | API |
 | `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173` | API |
 
+For signing in. The API does not start without the first three:
+
+| Variable | Default |
+|---|---|
+| `GOOGLE_CLIENT_ID` | None, required |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | None, required, 32 bytes or more, different |
+| `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | `15m`, `7d` |
+| `LOCAL_OWNER_EMAIL` | Empty. The first sign-in with this address gets the family with the ID `LOCAL_OWNER_ID` |
+| `NODE_ENV` | `production`; `.env.example` sets `development` |
+
+Commands use a smaller set (`storageEnvSchema`), so a backup needs no secrets.
+
 Configuration is validated with Zod at startup, and an invalid value stops the process with a clear message. Both processes load `.env` from the repository root, whatever directory they are started from, so the MCP server needs no variables in the host's configuration. Variables that are already set take precedence.
 
-## 14. Operations
+## 14. Family management
+
+Requires sign-in ([ADR 0006](DECISIONS/0006-google-sign-in.md)). Reasons and alternatives: [ADR 0007](DECISIONS/0007-family-management.md).
+
+One signed-in user manages the dental records of a whole family. Family members are profiles, not users: they have no account, no login and no session.
+
+### Domain model
+
+```mermaid
+flowchart LR
+    G["Google identity"] --> U["User<br/>signs in"]
+    U -->|"owns exactly one"| F["Family<br/>owns all data"]
+    F -->|"has exactly one"| S["FamilyMember<br/>self"]
+    F -->|"has any number of"| M["FamilyMember<br/>spouse, child, other"]
+    S --> R["Visits, expenses, files"]
+    M --> R
+    F --> C["Clinics<br/>shared by the family"]
+```
+
+| Term | Meaning |
+|---|---|
+| **User** | The person who signs in with Google. The family owner |
+| **Family** | The boundary of all data. Every record belongs to exactly one family |
+| **FamilyMember** | The person a visit, expense or file is about. The owner has one too, with the relationship `self` |
+
+### What belongs to whom
+
+| Data | Family | Member | Reason |
+|---|---|---|---|
+| Visit, with its treatments | Yes | Yes | Somebody was treated |
+| Expense | Yes | Yes | An expense linked to a visit always has the visit's member |
+| File | Yes | Yes | A linked file always has the member of its visit or expense |
+| Tooth chart and tooth history | Yes | **Always one member** | Teeth of different people must never be mixed |
+| Export | Yes | **Always one member** | A dental history describes one person |
+| Clinic, dentist suggestions | Yes | No | Families often share a dentist |
+| Draft and log of an agent | Yes | In the draft | |
+
+There is no separate record for a treatment: it is part of a visit. Appointments do not exist in Toothwallet, which records only what has happened.
+
+### Authorization
+
+```mermaid
+sequenceDiagram
+    participant W as Web app
+    participant A as AccessTokenGuard
+    participant F as FamilyService
+    participant S as VisitService
+    participant M as MongoDB
+
+    W->>A: POST /visits, Bearer token, familyMemberId
+    A->>A: Check the token, read the user ID
+    A->>F: Family of this user
+    F->>M: families.findOne({ ownerUserId })
+    A->>S: context { familyId, source }, input
+    S->>M: Active member with this ID in this family
+    alt Not in this family, or unknown
+        S-->>W: 422 REFERENCE_NOT_FOUND
+    else Archived
+        S-->>W: 409 MEMBER_ARCHIVED
+    else Valid
+        S->>M: Save with familyId and familyMemberId
+        S-->>W: 201
+    end
+```
+
+| # | Rule | Where |
+|---|---|---|
+| A1 | Every endpoint needs a valid access token, except health and sign-in | Global guard in `apps/api` |
+| A2 | The family is found through the user ID of the token, never through anything the client sends. A `familyId` in a body or a filter is refused as an unknown field | Guard, `shared` schemas |
+| A3 | `RequestContext` carries `familyId`. Every repository method requires it and puts it into every query | `application`, `database` |
+| A4 | A member ID from the client is a choice, not a proof. `decideMember` checks it in one place, used for visits, expenses and files, and by the drafts of agents | `application/support/rules.ts` |
+| A5 | Another family's record looks like one that does not exist: 404 in an address, `REFERENCE_NOT_FOUND` in a body, no results in a filter | Follows from A3 |
+| A6 | Archived members cannot get new records. Their existing records can be read, corrected and deleted | `decideMember` |
+| A7 | The profile with the relationship `self` cannot be archived, and its relationship cannot change | `FamilyMemberService` |
+
+`decideMember` also applies the rule that a linked expense or file has the member of what it is linked to. It stands next to `requireReference`, which checks clinics and visits. There is no second authorization layer to keep in step.
+
+### Creating the family
+
+It happens during sign-in, in the same transaction as the user: user, family and `self` profile are saved together or not at all. Every sign-in checks again and adds what is missing. The names come from Google the first time; later sign-ins do not overwrite what the owner has edited. Unique indexes on `families.ownerUserId` and on the `self` profile make simultaneous attempts harmless: one succeeds, the other reads its result.
+
+`FamilyService` is built only by `apps/api`, like `UserService`. `AccessTokenGuard` finds the family for each request. A test compares every answer about another family's member with the answer about an unknown one.
+
+### New parts
+
+| Package | Part |
+|---|---|
+| `domain` | `Family`, `FamilyMember`, relationships |
+| `application` | `FamilyService`, `FamilyMemberService`, `decideMember` |
+| `database` | Two schemas and repositories, one migration |
+| `apps/api` | `FamiliesModule` with both controllers |
+| `apps/web` | `features/family`, a member filter in the lists, a member field in the forms |
+| `apps/mcp` | `list_family_members`; a member in the read and prepare tools |
+
+### Risks
+
+| Risk | Mitigation |
+|---|---|
+| A record is saved for the wrong person | The member is always visible in forms, lists and the confirmation of an AI entry. With more than one active member, there is no silent default |
+| Health data of children and a spouse reaches an AI provider through MCP | The privacy notice says so. Limiting an agent to certain members is not part of the MVP |
+| A profile is archived by mistake | It can be restored |
+| A baby tooth is confused with a permanent one, such as 54 and 16, both a "first molar" | Names of baby teeth always contain "baby" |
+
+## 15. Operations
 
 **Startup.** `pnpm dev` starts the API, the web app and a task that waits for MongoDB and creates the indexes. The API and MCP server do not create indexes themselves, so that a second process never changes the database unexpectedly.
 
 **Backup.** `apps/api/src/backup` writes a folder with `backup.json`, one text file per collection and the uploaded files.
 
+- Users are included, sessions are not: restoring one could sign someone in again who had signed out. Restoring ends all sessions.
 - All collections are read in one snapshot transaction, so records that belong together match.
 - Records are MongoDB Extended JSON, which keeps `Decimal128`, dates and IDs exactly. `mongodump` would do the same for records, but not for files, and would need its own installation when MongoDB is not in Docker.
 - `backup.json` is written last. Without it, a backup is incomplete and is refused.
@@ -358,7 +472,7 @@ Configuration is validated with Zod at startup, and an invalid value stops the p
 
 **Hosting.** Not implemented. The intended form keeps the modular monolith: static web app, one API process, MongoDB Atlas, and object storage behind the existing `FileStorage` port. The MCP server stays local.
 
-## 15. Risks
+## 16. Risks
 
 | Risk | Impact | Mitigation |
 |---|---|---|

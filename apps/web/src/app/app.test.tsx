@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { clinic, expense, id, page, visit } from '@/testing/mock-data';
+import { clinic, expense, id, owner, page, visit } from '@/testing/mock-data';
 import { renderApp } from '@/testing/render-app';
 
 const problem = (status: number, code: string, errors?: object[]) =>
@@ -20,7 +20,14 @@ describe('navigation and states', () => {
     const names = within(navigation!)
       .getAllByRole('link')
       .map((link) => link.getAttribute('aria-label'));
-    expect(names).toEqual(['Overview', 'Dental History', 'Expenses', 'Clinics', 'Settings']);
+    expect(names).toEqual([
+      'Overview',
+      'Dental History',
+      'Expenses',
+      'Clinics',
+      'Family',
+      'Settings',
+    ]);
   });
 
   it('says so when the database is not running, and offers to try again', async () => {
@@ -66,6 +73,7 @@ describe('visit form', () => {
           method: 'POST',
           path: '/visits',
           body: {
+            familyMemberId: owner.id,
             visitDate: '2026-12-01',
             clinicId: null,
             dentist: null,
@@ -122,7 +130,7 @@ describe('expense form', () => {
     });
     const dialog = within(await screen.findByRole('dialog'));
 
-    await user.click(dialog.getByRole('button', { name: 'Save expense' }));
+    await user.click(await dialog.findByRole('button', { name: 'Save expense' }));
     expect(await dialog.findByText('Enter an amount.')).toBeTruthy();
     expect(dialog.getByText('Choose a category.')).toBeTruthy();
     expect(sent).toEqual([]);

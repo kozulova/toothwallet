@@ -6,7 +6,7 @@ The product name is **Toothwallet**, one word. Do not use any other form of the 
 
 ## Status
 
-The foundation, the data layer, the REST API, the web app, file storage, the PDF export and the MCP server are done. The PWA is not. Follow [docs/ROADMAP.md](docs/ROADMAP.md) one phase at a time and stop at the end of each phase for review.
+The foundation, the data layer, the REST API, the web app, file storage, the PDF export and the MCP server are done. The PWA is not. Signing in and family management are in progress, one step at a time, see the roadmap. Follow [docs/ROADMAP.md](docs/ROADMAP.md) one phase at a time and stop at the end of each phase for review.
 
 ## Read before working
 
@@ -20,6 +20,7 @@ The foundation, the data layer, the REST API, the web app, file storage, the PDF
 | Screens and navigation | `docs/UI_UX_SPEC.md`, `docs/USER_FLOWS.md` |
 | Components and styling | `docs/DESIGN_SYSTEM.md` |
 | Running, CI, hosting | `docs/DEPLOYMENT.md` |
+| Signing in, tokens, sessions | `docs/AUTHENTICATION.md` |
 | Known limits and debt | `docs/QUALITY_REPORT.md` |
 | Changing a decision | `docs/DECISIONS/` |
 
@@ -53,11 +54,15 @@ packages/domain  packages/shared  packages/application  packages/database  packa
 
 **Ownership**
 - `RequestContext` is the first argument of every service method.
-- Only `apps/api/src/http/request-context.ts` and its MCP counterpart decide who the owner is.
-- Every repository method takes `ownerId` first and filters by it. Never accept it from a client.
+- Only `AccessTokenGuard` in `apps/api` and `create-server.ts` in `apps/mcp` decide whose records a request is about.
+- Every endpoint is protected. Use `@Public()` only for one that must work without signing in.
+- In the web app, call the API only through `lib/api-client.ts`. Never store a token, and never log one.
+- Every repository method takes `familyId` first and filters by it. Never accept it from a client.
+- Visits, expenses and files belong to a family member. Only `decideMember` in `application/support/rules.ts` decides which one.
+- Never choose a member silently if there are several, in a form or for an agent. Teeth and exports always concern exactly one.
 
 **Teeth**
-- FDI permanent teeth only: 11–18, 21–28, 31–38, 41–48. Use the table in `domain`.
+- FDI numbers only: permanent 11–18, 21–28, 31–38, 41–48, baby teeth 51–55, 61–65, 71–75, 81–85. Use the tables in `domain`.
 - Show the tooth name with the number when the user selects or confirms a tooth.
 
 **UI**
@@ -101,7 +106,7 @@ packages/domain  packages/shared  packages/application  packages/database  packa
 
 - New business rule: unit test in `domain` or `application`.
 - Query operators such as `$gte` need `trusted()`. Only use it with values converted by the repository.
-- New query or aggregation: integration test on a real replica set, including a second owner.
+- New query or aggregation: integration test on a real replica set, including a second family.
 - New endpoint or tool: success, validation failure and not-found cases. In `apps/api`, use the `ok` helper, which also checks the response against its schema.
 - New endpoint: use `@Documented` with its `body`, `query` and `response` schemas.
 - Money tests include a currency with no decimals (JPY) and one with three (KWD).
@@ -115,6 +120,7 @@ packages/domain  packages/shared  packages/application  packages/database  packa
 | `pnpm db:up` / `pnpm db:down` | Start or stop MongoDB. Starting also initializes the replica set and indexes |
 | `pnpm db:indexes` | Create or update indexes after changing a schema |
 | `pnpm db:seed` | Add sample data to an empty database. `--reset` deletes all records first |
+| `pnpm db:migrate` | Convert records of an older version, after a backup |
 | `pnpm dev` | Run the API and web app with reload. Waits for MongoDB and creates the indexes |
 | `pnpm build` | Build everything, including the MCP server |
 | `pnpm lint` / `pnpm lint:fix` | ESLint, including dependency rules, and Prettier |

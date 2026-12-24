@@ -54,7 +54,7 @@ export class VisitsController {
     response: visitDetailSchema,
     body: createVisitSchema,
     status: 201,
-    problems: [400, 422],
+    problems: [400, 409, 422],
   })
   create(
     @Context() context: RequestContext,
@@ -78,7 +78,7 @@ export class VisitsController {
     summary: 'Change some fields of a visit',
     response: visitDetailSchema,
     body: updateVisitSchema,
-    problems: [400, 404, 422],
+    problems: [400, 404, 409, 422],
   })
   update(
     @Context() context: RequestContext,

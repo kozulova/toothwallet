@@ -66,6 +66,7 @@ describe('MCP server over STDIO', () => {
 
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([
+      'list_family_members',
       'get_dental_profile',
       'list_dental_visits',
       'get_dental_visit',
@@ -118,9 +119,10 @@ describe('MCP server over STDIO', () => {
   });
 
   describe('with sample data', () => {
-    const OWNER = '000000000000000000000001';
+    const FAMILY = '000000000000000000000001';
     let uri: string;
     let database: Database;
+    let familyMemberId: string;
     const clients: Client[] = [];
 
     beforeAll(async () => {
@@ -133,8 +135,13 @@ describe('MCP server over STDIO', () => {
 
     beforeEach(async () => {
       asked.length = 0;
-      await database.deleteAllRecords(OWNER);
-      await seedSampleData(database.repositories, OWNER, new Date('2026-12-20T12:00:00Z'));
+      await database.deleteAllRecords(FAMILY);
+      familyMemberId = await database.ownProfile(FAMILY);
+      await seedSampleData(
+        database.repositories,
+        { familyId: FAMILY, familyMemberId },
+        new Date('2026-12-20T12:00:00Z'),
+      );
     });
     afterEach(async () => {
       for (const client of clients.splice(0)) await client.close();
@@ -148,7 +155,7 @@ describe('MCP server over STDIO', () => {
         const result = await client.callTool({ name, arguments: { ...input } });
         const [text] = result.content as unknown as [{ text: string }];
         expect(JSON.parse(text.text)).toEqual(result.structuredContent);
-        expect(text.text).not.toMatch(/ownerId|storageKey/);
+        expect(text.text).not.toMatch(/familyId|storageKey/);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return { isError: result.isError ?? false, ...(result.structuredContent as any) };
       };
@@ -232,7 +239,7 @@ describe('MCP server over STDIO', () => {
         const saved = await call('confirm_dental_entry', { draftId });
 
         expect(asked).toEqual([
-          'Visit on 2026-12-22. Clinic: Example Dental Clinic (will be created). ' +
+          'For Me. Visit on 2026-12-22. Clinic: Example Dental Clinic (will be created). ' +
             'Treatments: root canal, tooth 26 (upper left first molar). ' +
             'Notes: "Patient-reported information".',
         ]);

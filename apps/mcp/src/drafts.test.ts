@@ -4,7 +4,7 @@ import type { DraftOperation } from '@toothwallet/domain';
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-const context: RequestContext = { ownerId: '000000000000000000000001', source: 'mcp' };
+const context: RequestContext = { familyId: '000000000000000000000001', source: 'mcp' };
 const NOW = new Date('2026-12-23T12:00:00Z');
 const MINUTE = 60_000;
 const UNKNOWN_ID = 'ffffffffffffffffffffffff';
@@ -27,6 +27,7 @@ describe('DraftService', () => {
   let database: Database;
   let services: Services;
   let now: Date;
+  let familyMemberId: string;
 
   beforeAll(async () => {
     replicaSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -41,7 +42,9 @@ describe('DraftService', () => {
   });
   beforeEach(async () => {
     now = NOW;
-    await database.deleteAllRecords(context.ownerId);
+    await database.deleteAllRecords(context.familyId);
+    await database.models.FamilyMember.deleteMany({});
+    familyMemberId = await database.ownProfile(context.familyId);
   });
 
   const drafts = () => services.drafts;
@@ -146,6 +149,101 @@ describe('DraftService', () => {
       ]);
     });
 
+    describe('FAM-16: for a family', () => {
+      let tom: string;
+      const add = async (firstName: string, lastName: string | null = null) =>
+        (
+          await services.familyMembers.create(context.familyId, {
+            firstName,
+            lastName,
+            relationship: 'child',
+          })
+        ).id;
+      beforeEach(async () => {
+        tom = await add('Tom', 'Novak');
+      });
+
+      it('never guesses who it is about, and lists everyone', async () => {
+        for (const prepared of [
+          await drafts().prepareVisit(context, visit),
+          await drafts().prepareExpense(context, expense),
+        ]) {
+          expect(prepared).toMatchObject({
+            missingFields: ['familyMemberId'],
+            warnings: [{ code: 'MEMBER_UNCLEAR', related: [{ id: familyMemberId }, { id: tom }] }],
+            preview: { member: null },
+          });
+          const kinds: DraftOperation[] = ['create_visit', 'create_expense'];
+          expect(await codeOf(drafts().confirm(context, prepared.draftId, kinds))).toBe(
+            'DRAFT_INCOMPLETE',
+          );
+        }
+      });
+
+      it.each(['tom', 'Tom Novak', ' TOM  novak '])('finds %j by name', async (memberName) => {
+        const { preview, draftId, missingFields } = await drafts().prepareVisit(context, {
+          ...visit,
+          memberName,
+          expenses: [{ amount: '250', currency: 'USD', category: 'root_canal' }],
+        });
+        expect(missingFields).toEqual([]);
+        expect(preview).toMatchObject({ member: { id: tom, name: 'Tom Novak' } });
+
+        const saved = (await drafts().confirm(context, draftId, VISIT)).visit!;
+        expect([saved.member.id, saved.expenses[0]?.member.id]).toEqual([tom, tom]);
+      });
+
+      it('asks if nobody or several have the name', async () => {
+        const second = await add('Tom', 'Smith');
+        const warning = async (memberName: string) =>
+          (await drafts().prepareExpense(context, { ...expense, memberName })).warnings[0];
+        expect(await warning('Tom')).toMatchObject({
+          code: 'MEMBER_UNCLEAR',
+          related: [{ id: tom }, { id: second }],
+        });
+        expect((await warning('Ben'))?.code).toBe('MEMBER_NOT_FOUND');
+      });
+
+      it('takes the member of a visit, and refuses another one', async () => {
+        const { id: visitId } = await services.visits.create(context, {
+          familyMemberId: tom,
+          visitDate: '2026-12-22',
+        });
+        const prepared = await drafts().prepareExpense(context, { ...expense, visitId });
+        expect(prepared).toMatchObject({ missingFields: [], preview: { member: { id: tom } } });
+        expect(
+          await codeOf(drafts().prepareExpense(context, { ...expense, visitId, familyMemberId })),
+        ).toEqual(['familyMemberId INVALID_VALUE']);
+      });
+
+      it('refuses archived members, also if they were archived after preparing', async () => {
+        const { draftId } = await drafts().prepareVisit(context, { ...visit, memberName: 'Tom' });
+        await services.familyMembers.archive(context.familyId, tom);
+
+        expect(await codeOf(drafts().confirm(context, draftId, VISIT))).toEqual([
+          'familyMemberId INVALID_VALUE',
+        ]);
+        expect(
+          await codeOf(drafts().prepareVisit(context, { ...visit, familyMemberId: tom })),
+        ).toEqual(['familyMemberId INVALID_VALUE']);
+        // Only one active member is left, so there is no doubt any more.
+        expect((await drafts().prepareVisit(context, visit)).preview).toMatchObject({
+          member: { id: familyMemberId },
+        });
+        expect(await saved()).toEqual(NOTHING);
+      });
+
+      it('warns about duplicates of the same person only', async () => {
+        await services.visits.create(context, { familyMemberId, visitDate: '2026-12-22' });
+        const codes = async (id: string) =>
+          (await drafts().prepareVisit(context, { ...visit, familyMemberId: id })).warnings.map(
+            ({ code }) => code,
+          );
+        expect(await codes(tom)).toEqual([]);
+        expect(await codes(familyMemberId)).toEqual(['POSSIBLE_DUPLICATE_VISIT']);
+      });
+    });
+
     describe('with the name of a clinic', () => {
       it('finds it whatever its spelling', async () => {
         const { id } = await services.clinics.create(context, { name: 'SmileClinic' });
@@ -188,8 +286,15 @@ describe('DraftService', () => {
 
     it('warns about possible duplicates and similar clinics', async () => {
       await services.clinics.create(context, { name: 'Smile Clinic' });
-      const { id } = await services.visits.create(context, { visitDate: '2026-12-22' });
-      await services.expenses.create(context, { ...expense, amount: '250.00' } as never);
+      const { id } = await services.visits.create(context, {
+        familyMemberId,
+        visitDate: '2026-12-22',
+      });
+      await services.expenses.create(context, {
+        ...expense,
+        familyMemberId,
+        amount: '250.00',
+      } as never);
 
       const { warnings } = await drafts().prepareVisit(context, {
         visitDate: '2026-12-22',
@@ -283,7 +388,7 @@ describe('DraftService', () => {
       for (const id of [UNKNOWN_ID, 'nonsense']) {
         expect(await codeOf(drafts().confirm(context, id, VISIT))).toBe('DRAFT_NOT_FOUND');
       }
-      const other = { ...context, ownerId: '000000000000000000000002' };
+      const other = { ...context, familyId: '000000000000000000000002' };
       expect(await codeOf(drafts().confirm(other, draftId, EXPENSE))).toBe('DRAFT_NOT_FOUND');
       expect(await saved()).toEqual(NOTHING);
     });

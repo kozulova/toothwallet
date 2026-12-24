@@ -1,5 +1,5 @@
 import {
-  isPermanentTooth,
+  isTooth,
   MAX_LENGTH,
   MAX_TREATMENTS_PER_VISIT,
   TOOTH_SYSTEM,
@@ -13,7 +13,8 @@ import {
   oneOf,
   optionalReference,
   optionalText,
-  ownerId,
+  familyId,
+  familyMemberId,
   requiredText,
   source,
 } from './fields.js';
@@ -43,8 +44,8 @@ const treatmentSchema = new Schema(
         Array.isArray(teeth) ? [...(teeth as number[])].sort((a, b) => a - b) : teeth,
       validate: [
         {
-          validator: (teeth: number[]) => teeth.every(isPermanentTooth),
-          message: 'must be permanent teeth in FDI notation',
+          validator: (teeth: number[]) => teeth.every(isTooth),
+          message: 'must be teeth in FDI notation',
         },
         {
           validator: (teeth: number[]) => new Set(teeth).size === teeth.length,
@@ -59,7 +60,8 @@ const treatmentSchema = new Schema(
 
 export const dentalVisitSchema: Schema = new Schema(
   {
-    ownerId,
+    familyId,
+    familyMemberId,
     visitDate: calendarDate,
     clinicId: optionalReference,
     dentist: { type: dentistSchema, default: null },
@@ -78,8 +80,16 @@ export const dentalVisitSchema: Schema = new Schema(
 );
 
 // Timeline and date range
-dentalVisitSchema.index({ ownerId: 1, visitDate: -1, _id: -1 });
+dentalVisitSchema.index({ familyId: 1, visitDate: -1, _id: -1 });
+// Timeline of a member
+dentalVisitSchema.index({ familyId: 1, familyMemberId: 1, visitDate: -1, _id: -1 });
 // Visits of a clinic, and whether a clinic is in use
-dentalVisitSchema.index({ ownerId: 1, clinicId: 1, visitDate: -1, _id: -1 });
-// Tooth history
-dentalVisitSchema.index({ ownerId: 1, 'treatments.toothNumbers': 1, visitDate: -1, _id: -1 });
+dentalVisitSchema.index({ familyId: 1, clinicId: 1, visitDate: -1, _id: -1 });
+// Tooth history, which always concerns one member
+dentalVisitSchema.index({
+  familyId: 1,
+  familyMemberId: 1,
+  'treatments.toothNumbers': 1,
+  visitDate: -1,
+  _id: -1,
+});

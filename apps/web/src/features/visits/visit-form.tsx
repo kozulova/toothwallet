@@ -1,5 +1,10 @@
 import { TREATMENT_TYPES } from '@toothwallet/domain';
-import { type UpdateVisitInput, updateVisitSchema, type VisitDetailDto } from '@toothwallet/shared';
+import {
+  type FamilyDto,
+  type UpdateVisitInput,
+  updateVisitSchema,
+  type VisitDetailDto,
+} from '@toothwallet/shared';
 import { Plus } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import {
@@ -20,6 +25,10 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { ClinicCombobox } from '@/features/clinics/clinic-combobox';
+import { FamilyState } from '@/features/family/family-state';
+import { MemberField } from '@/features/family/member-select';
+import { hasBabyTeeth } from '@/features/family/use-member-labels';
+import { onlyMemberId, useEveryone } from '@/features/family/use-members';
 import { FileList } from '@/features/files/file-list';
 import { FileUploader } from '@/features/files/file-uploader';
 import { useReportNotStored, useUploads } from '@/features/files/uploads';
@@ -38,6 +47,7 @@ interface TreatmentValues {
 }
 
 interface Values {
+  familyMemberId: string;
   visitDate: string;
   clinicId: string;
   dentist: { name: string; specialty: string };
@@ -60,8 +70,9 @@ function toFormPath(path: string, { treatments }: Pick<Values, 'treatments'>): s
 }
 
 const resolver = schemaResolver<Values, UpdateVisitInput>({
-  schema: updateVisitSchema.required({ visitDate: true }),
-  toInput: ({ visitDate, clinicId, dentist, notes, treatments }) => ({
+  schema: updateVisitSchema.required({ familyMemberId: true, visitDate: true }),
+  toInput: ({ familyMemberId, visitDate, clinicId, dentist, notes, treatments }) => ({
+    familyMemberId: familyMemberId || undefined,
     visitDate: visitDate || undefined,
     clinicId: clinicId || null,
     dentist:
@@ -89,10 +100,15 @@ interface VisitFormProps {
   onCancel: () => void;
 }
 
-export function VisitForm({ visit, onSaved, onCancel }: VisitFormProps) {
+export const VisitForm = (props: VisitFormProps) => (
+  <FamilyState>{(family) => <LoadedForm {...props} family={family} />}</FamilyState>
+);
+
+function LoadedForm({ visit, family, onSaved, onCancel }: VisitFormProps & { family: FamilyDto }) {
   const form = useForm<Values, unknown, UpdateVisitInput>({
     mode: 'onTouched',
     defaultValues: {
+      familyMemberId: visit?.member.id ?? onlyMemberId(family) ?? '',
       visitDate: visit?.visitDate ?? today(),
       clinicId: visit?.clinic?.id ?? '',
       dentist: { name: visit?.dentist?.name ?? '', specialty: visit?.dentist?.specialty ?? '' },
@@ -136,7 +152,8 @@ function Fields({
   const { leave, question } = useUnsavedChanges({ hasOther: uploads.hasFilesToSend });
   const [hasFailed, setFailed] = useState(false);
   const { register, control } = form;
-  const dentist = useWatch({ control, name: 'dentist' });
+  const [dentist, familyMemberId] = useWatch({ control, name: ['dentist', 'familyMemberId'] });
+  const isMoving = visit !== undefined && familyMemberId !== visit.member.id;
 
   const submit = form.handleSubmit(async (input) => {
     setFailed(false);
@@ -160,6 +177,14 @@ function Fields({
       hasFailed={hasFailed}
     >
       <Section title={t('visits.information')}>
+        <MemberField
+          current={visit?.member}
+          help={
+            isMoving &&
+            visit.expenses.length + visit.attachments.length > 0 &&
+            t('family.movesAlong')
+          }
+        />
         <div className="grid gap-6 md:grid-cols-2">
           <FormField name="visitDate" label={t('visits.date')}>
             {(props) => (
@@ -234,7 +259,7 @@ function Fields({
         {visit && visit.attachments.length > 0 && (
           <FileList files={visit.attachments} within="visit" />
         )}
-        <FileUploader uploads={uploads} />
+        {!visit?.member.isArchived && <FileUploader uploads={uploads} />}
       </Section>
       {question}
     </Form>
@@ -355,6 +380,8 @@ function Treatment({
   const labels = useLabels();
   const { register, control } = form;
   const { type, toothNumbers } = useWatch({ control, name: `treatments.${index}` });
+  const familyMemberId = useWatch({ control, name: 'familyMemberId' });
+  const { everyone } = useEveryone();
   const knownType = TREATMENT_TYPES.find((name) => name === type);
   const title = t('visits.treatmentNumber', { number: index + 1 });
   const path = `treatments.${index}` as const;
@@ -421,6 +448,9 @@ function Treatment({
                   mode="select"
                   label={t('visits.teethOf', { treatment: title })}
                   selected={value}
+                  startsWithBabyTeeth={hasBabyTeeth(
+                    everyone.find(({ id }) => id === familyMemberId),
+                  )}
                   onSelectedChange={onChange}
                 />
               )}

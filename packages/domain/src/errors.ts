@@ -6,6 +6,13 @@ export const DOMAIN_ERROR_CODES = [
   'FILE_TOO_LARGE',
   'UNSUPPORTED_FILE_TYPE',
   'REFERENCE_NOT_FOUND',
+  'GOOGLE_SIGN_IN_FAILED',
+  'GOOGLE_UNAVAILABLE',
+  'ACCOUNT_CONFLICT',
+  'UNAUTHENTICATED',
+  'REFRESH_CONFLICT',
+  'OWNER_NOT_ARCHIVABLE',
+  'MEMBER_ARCHIVED',
 ] as const;
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];
@@ -74,4 +81,16 @@ export function validationError(...fieldErrors: FieldError[]): DomainError {
 
 export function notFound(what: string): DomainError {
   return new DomainError('NOT_FOUND', `This ${what} does not exist.`);
+}
+
+/**
+ * Something that may exist only once exists already, perhaps because of a simultaneous request. For
+ * services, which decide what it means. It is not an answer to a client.
+ */
+export class DuplicateRecordError extends Error {
+  override readonly name = 'DuplicateRecordError';
+
+  constructor() {
+    super('A record that must be unique exists already.');
+  }
 }

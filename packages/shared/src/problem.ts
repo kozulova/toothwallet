@@ -2,7 +2,12 @@ import { DOMAIN_ERROR_CODES, FIELD_ERROR_CODES } from '@toothwallet/domain';
 import * as z from 'zod';
 
 /** Every error code a client can receive. Documented in docs/API_SPEC.md. */
-export const ERROR_CODES = [...DOMAIN_ERROR_CODES, 'FORBIDDEN_ORIGIN', 'INTERNAL_ERROR'] as const;
+export const ERROR_CODES = [
+  ...DOMAIN_ERROR_CODES,
+  'FORBIDDEN_ORIGIN',
+  'TOO_MANY_REQUESTS',
+  'INTERNAL_ERROR',
+] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

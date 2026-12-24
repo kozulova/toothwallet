@@ -8,25 +8,25 @@ import { parseId, requireId, toIdString, toReference, validated } from './helper
 export class MongoAgentDraftRepository implements AgentDraftRepository {
   constructor(private readonly model: Model<AgentDraftDocument>) {}
 
-  async create(ownerId: string, draft: NewAgentDraft): Promise<AgentDraft> {
+  async create(familyId: string, draft: NewAgentDraft): Promise<AgentDraft> {
     const document = await validated(() =>
       this.model.create({
         ...draft,
         agentConnectionId: toReference(draft.agentConnectionId ?? null),
-        ownerId: requireId(ownerId),
+        familyId: requireId(familyId),
       }),
     );
     return toDraft(document);
   }
 
-  async findById(ownerId: string, id: string): Promise<AgentDraft | null> {
+  async findById(familyId: string, id: string): Promise<AgentDraft | null> {
     const _id = parseId(id);
-    const document = _id && (await this.model.findOne({ _id, ownerId: requireId(ownerId) }));
+    const document = _id && (await this.model.findOne({ _id, familyId: requireId(familyId) }));
     return document ? toDraft(document) : null;
   }
 
   async confirm(
-    ownerId: string,
+    familyId: string,
     id: string,
     now: Date,
     keepUntil: Date,
@@ -37,7 +37,7 @@ export class MongoAgentDraftRepository implements AgentDraftRepository {
     const document = await this.model.findOneAndUpdate(
       {
         _id,
-        ownerId: requireId(ownerId),
+        familyId: requireId(familyId),
         status: 'pending',
         expiresAt: trusted({ $gt: now }),
         missingFields: trusted({ $size: 0 }),
@@ -48,9 +48,9 @@ export class MongoAgentDraftRepository implements AgentDraftRepository {
     return document && toDraft(document);
   }
 
-  async setResult(ownerId: string, id: string, result: DraftResult): Promise<void> {
+  async setResult(familyId: string, id: string, result: DraftResult): Promise<void> {
     await this.model.updateOne(
-      { _id: requireId(id), ownerId: requireId(ownerId), status: 'confirmed' },
+      { _id: requireId(id), familyId: requireId(familyId), status: 'confirmed' },
       {
         $set: {
           result: {
@@ -63,12 +63,12 @@ export class MongoAgentDraftRepository implements AgentDraftRepository {
     );
   }
 
-  async cancel(ownerId: string, id: string, keepUntil: Date): Promise<AgentDraft | null> {
+  async cancel(familyId: string, id: string, keepUntil: Date): Promise<AgentDraft | null> {
     const _id = parseId(id);
     if (!_id) return null;
 
     const document = await this.model.findOneAndUpdate(
-      { _id, ownerId: requireId(ownerId), status: 'pending' },
+      { _id, familyId: requireId(familyId), status: 'pending' },
       { $set: { status: 'cancelled', expiresAt: keepUntil } },
       { returnDocument: 'after' },
     );
@@ -79,7 +79,7 @@ export class MongoAgentDraftRepository implements AgentDraftRepository {
 function toDraft(document: AgentDraftDocument): AgentDraft {
   return {
     id: document._id.toHexString(),
-    ownerId: document.ownerId.toHexString(),
+    familyId: document.familyId.toHexString(),
     agentConnectionId: toIdString(document.agentConnectionId),
     operationType: document.operationType,
     payload: document.payload,

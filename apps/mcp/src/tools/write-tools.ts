@@ -41,7 +41,7 @@ export function registerWriteTools(
     title: 'Prepare a dental visit',
     description:
       `Prepares a past dental visit, with its treatments and payments if there are any. ${SAVES_NOTHING} ` +
-      'To be saved it needs a visitDate, and a type for every treatment. If the tooth is unknown, leave out toothNumbers. If an amount is not exact, ask for it first.',
+      'To be saved it needs a visitDate, the family member who was treated, and a type for every treatment. If the tooth is unknown, leave out toothNumbers. If an amount is not exact, ask for it first.',
     input: prepareVisitSchema,
     output: preparedView,
     annotations: PREPARE,
@@ -57,7 +57,7 @@ export function registerWriteTools(
     name: 'prepare_expense_entry',
     title: 'Prepare an expense',
     description:
-      `Prepares one dental expense. ${SAVES_NOTHING} To be saved it needs amount, currency, category and paymentDate. The amount is text, such as "250.00", and ` +
+      `Prepares one dental expense. ${SAVES_NOTHING} To be saved it needs amount, currency, category, paymentDate and the family member it was for. The amount is text, such as "250.00", and ` +
       'must be exact. For the payments of a visit that is not saved yet, use prepare_dental_entry.',
     input: prepareExpenseSchema,
     output: preparedView,

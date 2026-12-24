@@ -1,4 +1,4 @@
-import type { Attachment } from '@toothwallet/domain';
+import type { Attachment, FamilyMember } from '@toothwallet/domain';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { FileStorage } from '../ports.js';
@@ -6,7 +6,8 @@ import type { Repositories } from '../repositories.js';
 import { FileService } from './file-service.js';
 
 const NOW = new Date('2026-12-01T12:00:00Z');
-const context = { ownerId: 'owner', source: 'web' } as const;
+const MEMBER = 'a'.repeat(24);
+const context = { familyId: 'owner', source: 'web' } as const;
 const file = {
   fileName: 'a.pdf',
   declaredMimeType: 'application/pdf',
@@ -22,7 +23,14 @@ function setup(attachments: Partial<Repositories['attachments']>) {
     delete: (key) => Promise.resolve(void files.delete(key)),
     list: () => Promise.resolve([...files].map(([key, storedAt]) => ({ key, storedAt }))),
   };
-  const service = new FileService({ attachments } as Repositories, storage, { now: () => NOW });
+  const member = { id: MEMBER, archivedAt: null } as FamilyMember;
+  const familyMembers = {
+    findById: () => Promise.resolve(member),
+    findByIds: () => Promise.resolve([member]),
+  } as Partial<Repositories['familyMembers']> as Repositories['familyMembers'];
+  const service = new FileService({ attachments, familyMembers } as Repositories, storage, {
+    now: () => NOW,
+  });
   return { service, files };
 }
 
@@ -31,7 +39,9 @@ describe('FileService', () => {
     const create = vi.fn().mockRejectedValue(new Error('Database is down'));
     const { service, files } = setup({ create });
 
-    await expect(service.upload(context, file, { kind: 'other' })).rejects.toThrow('Database');
+    await expect(
+      service.upload(context, file, { kind: 'other', familyMemberId: MEMBER }),
+    ).rejects.toThrow('Database');
     expect(create).toHaveBeenCalledOnce();
     expect(files.size).toBe(0);
   });

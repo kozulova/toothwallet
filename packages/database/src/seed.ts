@@ -9,7 +9,7 @@ function daysBefore(today: Date, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-type SeedExpense = Omit<ExpenseFields, 'paymentDate' | 'visitId'>;
+type SeedExpense = Omit<ExpenseFields, 'familyMemberId' | 'paymentDate' | 'visitId'>;
 
 /**
  * Creates invented sample data: three clinics, eight visits and expenses in three currencies,
@@ -17,26 +17,26 @@ type SeedExpense = Omit<ExpenseFields, 'paymentDate' | 'visitId'>;
  */
 export async function seedSampleData(
   repositories: Repositories,
-  ownerId: string,
+  { familyId, familyMemberId }: { familyId: string; familyMemberId: string },
   today: Date,
 ): Promise<{ clinics: number; visits: number; expenses: number }> {
   const { clinics, visits, expenses } = repositories;
 
-  const brightside = await clinics.create(ownerId, {
+  const brightside = await clinics.create(familyId, {
     name: 'Brightside Dental (sample)',
     address: '12 Example Street\nSpringfield',
     phone: '+1 555 0100',
     notes: 'Parking behind the building',
     ...SOURCE,
   });
-  const linden = await clinics.create(ownerId, {
+  const linden = await clinics.create(familyId, {
     name: 'Praxis Lindenhof (sample)',
     address: 'Musterweg 4\nMusterstadt',
     ...SOURCE,
   });
-  const sakura = await clinics.create(ownerId, { name: 'Sakura Dental (sample)', ...SOURCE });
+  const sakura = await clinics.create(familyId, { name: 'Sakura Dental (sample)', ...SOURCE });
 
-  const sampleVisits: (Omit<VisitFields, 'visitDate'> & {
+  const sampleVisits: (Omit<VisitFields, 'familyMemberId' | 'visitDate'> & {
     daysAgo: number;
     costs: SeedExpense[];
   })[] = [
@@ -105,14 +105,25 @@ export async function seedSampleData(
   let expenseCount = 0;
   for (const { daysAgo, costs, ...visit } of sampleVisits) {
     const date = daysBefore(today, daysAgo);
-    const { id: visitId } = await visits.create(ownerId, { ...visit, visitDate: date, ...SOURCE });
+    const { id: visitId } = await visits.create(familyId, {
+      ...visit,
+      familyMemberId,
+      visitDate: date,
+      ...SOURCE,
+    });
     for (const cost of costs) {
-      await expenses.create(ownerId, { ...cost, visitId, paymentDate: date, ...SOURCE });
+      await expenses.create(familyId, {
+        ...cost,
+        familyMemberId,
+        visitId,
+        paymentDate: date,
+        ...SOURCE,
+      });
       expenseCount += 1;
     }
   }
 
-  const unlinkedExpenses: ExpenseFields[] = [
+  const unlinkedExpenses: (SeedExpense & { paymentDate: string })[] = [
     {
       paymentDate: daysBefore(today, 11),
       amount: '14.25',
@@ -130,7 +141,7 @@ export async function seedSampleData(
     },
   ];
   for (const expense of unlinkedExpenses) {
-    await expenses.create(ownerId, { ...expense, ...SOURCE });
+    await expenses.create(familyId, { ...expense, familyMemberId, ...SOURCE });
     expenseCount += 1;
   }
 

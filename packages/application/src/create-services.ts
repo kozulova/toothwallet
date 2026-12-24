@@ -4,6 +4,7 @@ import { DashboardService } from './dashboard/dashboard-service.js';
 import { DraftService } from './drafts/draft-service.js';
 import { ExpenseService } from './expenses/expense-service.js';
 import { ExportService } from './exports/export-service.js';
+import { FamilyMemberService } from './families/family-member-service.js';
 import { HealthService } from './health/health-service.js';
 import type { Clock, DatabaseProbe, UnitOfWork } from './ports.js';
 import type { Repositories } from './repositories.js';
@@ -37,7 +38,8 @@ export function createServices({ database, clock = systemClock }: ServiceDepende
     visits,
     teeth: new ToothService(repositories, views),
     expenses,
-    attachments: new AttachmentService(repositories),
+    familyMembers: new FamilyMemberService(repositories, clock),
+    attachments: new AttachmentService(repositories, views),
     dashboard: new DashboardService(repositories, views, clock),
     exports: new ExportService(repositories, views, clock),
     drafts: new DraftService(repositories, { clinics, visits, expenses }, database, clock),

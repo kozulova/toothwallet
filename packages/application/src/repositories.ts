@@ -9,15 +9,22 @@ import type {
   DraftResult,
   Expense,
   ExpenseCategory,
+  Family,
+  FamilyMember,
+  Identity,
   RecordSource,
+  Relationship,
+  Session,
   TreatmentType,
+  User,
 } from '@toothwallet/domain';
 
 /**
  * Storage for each kind of record. Implemented by packages/database.
  *
- * Every method takes the owner and never returns or changes another owner's records. An unknown or
- * malformed ID behaves like a missing record. Invalid data throws a DomainError.
+ * Except for users, sessions and families, every method takes the family and never returns or
+ * changes the records of another one. An unknown or malformed ID behaves like a missing record.
+ * Invalid data throws a DomainError.
  */
 
 export interface PageRequest {
@@ -60,13 +67,13 @@ export interface ClinicFilter {
 }
 
 export interface ClinicRepository {
-  create(ownerId: string, fields: ClinicFields & { source: RecordSource }): Promise<Clinic>;
-  findById(ownerId: string, id: string): Promise<Clinic | null>;
-  findByIds(ownerId: string, ids: readonly string[]): Promise<Clinic[]>;
+  create(familyId: string, fields: ClinicFields & { source: RecordSource }): Promise<Clinic>;
+  findById(familyId: string, id: string): Promise<Clinic | null>;
+  findByIds(familyId: string, ids: readonly string[]): Promise<Clinic[]>;
   /** Sorted by name. */
-  list(ownerId: string, filter: ClinicFilter, page: PageRequest): Promise<Page<Clinic>>;
-  update(ownerId: string, id: string, changes: Partial<ClinicFields>): Promise<Clinic | null>;
-  delete(ownerId: string, id: string): Promise<boolean>;
+  list(familyId: string, filter: ClinicFilter, page: PageRequest): Promise<Page<Clinic>>;
+  update(familyId: string, id: string, changes: Partial<ClinicFields>): Promise<Clinic | null>;
+  delete(familyId: string, id: string): Promise<boolean>;
 }
 
 // Visits
@@ -80,6 +87,7 @@ export interface TreatmentFields {
 }
 
 export interface VisitFields {
+  familyMemberId: string;
   visitDate: string;
   clinicId?: string | null | undefined;
   dentist?: { name: string; specialty?: string | null | undefined } | null | undefined;
@@ -88,6 +96,7 @@ export interface VisitFields {
 }
 
 export interface VisitFilter extends DateRange {
+  memberId?: string | undefined;
   clinicId?: string | undefined;
   /** With both a type and a tooth, one treatment must match both. */
   treatmentType?: TreatmentType | undefined;
@@ -105,30 +114,31 @@ export interface ToothUsage {
 }
 
 export interface VisitRepository {
-  create(ownerId: string, fields: VisitFields & { source: RecordSource }): Promise<DentalVisit>;
-  findById(ownerId: string, id: string): Promise<DentalVisit | null>;
-  findByIds(ownerId: string, ids: readonly string[]): Promise<DentalVisit[]>;
+  create(familyId: string, fields: VisitFields & { source: RecordSource }): Promise<DentalVisit>;
+  findById(familyId: string, id: string): Promise<DentalVisit | null>;
+  findByIds(familyId: string, ids: readonly string[]): Promise<DentalVisit[]>;
   /** Newest visit first, unless `sort` says otherwise. */
   list(
-    ownerId: string,
+    familyId: string,
     filter: VisitFilter,
     page: PageRequest,
     sort?: SortOrder,
   ): Promise<Page<DentalVisit>>;
   /** Number of visits per clinic ID, for these clinics. */
-  countByClinic(ownerId: string, clinicIds: readonly string[]): Promise<Map<string, number>>;
+  countByClinic(familyId: string, clinicIds: readonly string[]): Promise<Map<string, number>>;
   /** Dentist names already used, most used first, with their latest specialty. */
-  dentists(ownerId: string, search: string | undefined, limit: number): Promise<DentistUsage[]>;
-  /** Every tooth with at least one treatment, sorted by number. */
-  toothUsage(ownerId: string): Promise<ToothUsage[]>;
+  dentists(familyId: string, search: string | undefined, limit: number): Promise<DentistUsage[]>;
+  /** Every tooth of one person with at least one treatment, sorted by number. */
+  toothUsage(familyId: string, memberId: string): Promise<ToothUsage[]>;
   /** Replaces `treatments` as a whole when it is given. */
-  update(ownerId: string, id: string, changes: Partial<VisitFields>): Promise<DentalVisit | null>;
-  delete(ownerId: string, id: string): Promise<boolean>;
+  update(familyId: string, id: string, changes: Partial<VisitFields>): Promise<DentalVisit | null>;
+  delete(familyId: string, id: string): Promise<boolean>;
 }
 
 // Expenses
 
 export interface ExpenseFields {
+  familyMemberId: string;
   visitId?: string | null | undefined;
   clinicId?: string | null | undefined;
   paymentDate: string;
@@ -139,6 +149,7 @@ export interface ExpenseFields {
 }
 
 export interface ExpenseFilter extends DateRange {
+  memberId?: string | undefined;
   /** Only these expenses. */
   ids?: readonly string[] | undefined;
   currency?: string | undefined;
@@ -150,48 +161,56 @@ export interface ExpenseFilter extends DateRange {
 }
 
 export interface ExpenseRepository {
-  create(ownerId: string, fields: ExpenseFields & { source: RecordSource }): Promise<Expense>;
-  findById(ownerId: string, id: string): Promise<Expense | null>;
+  create(familyId: string, fields: ExpenseFields & { source: RecordSource }): Promise<Expense>;
+  findById(familyId: string, id: string): Promise<Expense | null>;
   /** Newest payment first, unless `sort` says otherwise. */
   list(
-    ownerId: string,
+    familyId: string,
     filter: ExpenseFilter,
     page: PageRequest,
     sort?: SortOrder,
   ): Promise<Page<Expense>>;
   /** All expenses of these visits, oldest payment first. */
-  listByVisits(ownerId: string, visitIds: readonly string[]): Promise<Expense[]>;
+  listByVisits(familyId: string, visitIds: readonly string[]): Promise<Expense[]>;
   /** One exact total per currency, sorted by currency code. Currencies are never combined. */
-  totalsByCurrency(ownerId: string, filter: ExpenseFilter): Promise<CurrencyTotal[]>;
+  totalsByCurrency(familyId: string, filter: ExpenseFilter): Promise<CurrencyTotal[]>;
+  /** Includes archived members. */
+  totalsByMember(
+    familyId: string,
+    filter: ExpenseFilter,
+  ): Promise<(CurrencyTotal & { familyMemberId: string })[]>;
   totalsByCategory(
-    ownerId: string,
+    familyId: string,
     filter: ExpenseFilter,
   ): Promise<(CurrencyTotal & { category: ExpenseCategory })[]>;
   /** `month` is "YYYY-MM". Months without expenses are left out. */
   totalsByMonth(
-    ownerId: string,
+    familyId: string,
     filter: ExpenseFilter,
   ): Promise<(CurrencyTotal & { month: string })[]>;
   totalsByVisit(
-    ownerId: string,
+    familyId: string,
     visitIds: readonly string[],
   ): Promise<(CurrencyTotal & { visitId: string })[]>;
   /** Includes expenses that belong to a clinic through their visit. */
   totalsByClinic(
-    ownerId: string,
+    familyId: string,
     clinicIds: readonly string[],
   ): Promise<(CurrencyTotal & { clinicId: string })[]>;
-  update(ownerId: string, id: string, changes: Partial<ExpenseFields>): Promise<Expense | null>;
+  update(familyId: string, id: string, changes: Partial<ExpenseFields>): Promise<Expense | null>;
+  /** For when the member of their visit was corrected. */
+  moveWithVisit(familyId: string, visitId: string, familyMemberId: string): Promise<void>;
   /** Unlinks the expenses of a visit and gives them the visit's clinic instead. */
-  detachFromVisit(ownerId: string, visitId: string, clinicId: string | null): Promise<void>;
-  delete(ownerId: string, id: string): Promise<boolean>;
+  detachFromVisit(familyId: string, visitId: string, clinicId: string | null): Promise<void>;
+  delete(familyId: string, id: string): Promise<boolean>;
 }
 
 // Attachments
 
-export type NewAttachment = Omit<Attachment, 'id' | 'ownerId' | 'createdAt'>;
+export type NewAttachment = Omit<Attachment, 'id' | 'familyId' | 'createdAt'>;
 
 export interface AttachmentFilter {
+  memberId?: string | undefined;
   kind?: AttachmentKind | undefined;
   visitId?: string | undefined;
   expenseId?: string | undefined;
@@ -200,25 +219,31 @@ export interface AttachmentFilter {
 }
 
 export interface AttachmentRepository {
-  create(ownerId: string, attachment: NewAttachment): Promise<Attachment>;
-  findById(ownerId: string, id: string): Promise<Attachment | null>;
+  create(familyId: string, attachment: NewAttachment): Promise<Attachment>;
+  findById(familyId: string, id: string): Promise<Attachment | null>;
   /** Newest first. */
-  list(ownerId: string, filter: AttachmentFilter, page: PageRequest): Promise<Page<Attachment>>;
+  list(familyId: string, filter: AttachmentFilter, page: PageRequest): Promise<Page<Attachment>>;
   /** The keys of all stored files that have a record. */
-  listStorageKeys(ownerId: string): Promise<string[]>;
+  listStorageKeys(familyId: string): Promise<string[]>;
   /** All files linked to one of these visits or expenses, newest first. */
   listByLinks(
-    ownerId: string,
+    familyId: string,
     links: { visitIds?: readonly string[]; expenseIds?: readonly string[] },
   ): Promise<Attachment[]>;
   update(
-    ownerId: string,
+    familyId: string,
     id: string,
-    changes: Partial<Pick<Attachment, 'kind' | 'visitId' | 'expenseId'>>,
+    changes: Partial<Pick<Attachment, 'familyMemberId' | 'kind' | 'visitId' | 'expenseId'>>,
   ): Promise<Attachment | null>;
-  detachFromVisit(ownerId: string, visitId: string): Promise<void>;
-  detachFromExpense(ownerId: string, expenseId: string): Promise<void>;
-  delete(ownerId: string, id: string): Promise<boolean>;
+  /** For when the member of the records they are linked to was corrected. */
+  moveWithLinks(
+    familyId: string,
+    links: { visitIds?: readonly string[]; expenseIds?: readonly string[] },
+    familyMemberId: string,
+  ): Promise<void>;
+  detachFromVisit(familyId: string, visitId: string): Promise<void>;
+  detachFromExpense(familyId: string, expenseId: string): Promise<void>;
+  delete(familyId: string, id: string): Promise<boolean>;
 }
 
 // AI agents
@@ -229,22 +254,100 @@ export type NewAgentDraft = Pick<
 > & { agentConnectionId?: string | null };
 
 export interface AgentDraftRepository {
-  create(ownerId: string, draft: NewAgentDraft): Promise<AgentDraft>;
-  findById(ownerId: string, id: string): Promise<AgentDraft | null>;
+  create(familyId: string, draft: NewAgentDraft): Promise<AgentDraft>;
+  findById(familyId: string, id: string): Promise<AgentDraft | null>;
   /**
    * Moves a draft from pending to confirmed in one step. Returns null if it is no longer pending,
    * has expired at `now` or has missing fields, so two simultaneous calls cannot both succeed.
    */
-  confirm(ownerId: string, id: string, now: Date, keepUntil: Date): Promise<AgentDraft | null>;
+  confirm(familyId: string, id: string, now: Date, keepUntil: Date): Promise<AgentDraft | null>;
   /** Stores what the confirmation created, so that repeating it can return the same answer. */
-  setResult(ownerId: string, id: string, result: DraftResult): Promise<void>;
+  setResult(familyId: string, id: string, result: DraftResult): Promise<void>;
   /** Moves a draft from pending to cancelled. Returns null if it is no longer pending. */
-  cancel(ownerId: string, id: string, keepUntil: Date): Promise<AgentDraft | null>;
+  cancel(familyId: string, id: string, keepUntil: Date): Promise<AgentDraft | null>;
 }
 
 /** Entries can only be added. */
 export interface AgentAuditLogRepository {
-  append(ownerId: string, entry: Omit<AgentAuditLog, 'id' | 'ownerId'>): Promise<void>;
+  append(familyId: string, entry: Omit<AgentAuditLog, 'id' | 'familyId'>): Promise<void>;
+}
+
+// Users and sessions. They say whose family it is, so they do not belong to one.
+
+export type UserProfile = Pick<User, 'email' | 'name' | 'avatarUrl'>;
+export type NewUser = UserProfile & { identity: Identity };
+
+export interface UserRepository {
+  /** Throws DuplicateRecordError if another user has the identity or the email address. */
+  create(user: NewUser): Promise<User>;
+  findById(id: string): Promise<User | null>;
+  findByIdentity(identity: Identity): Promise<User | null>;
+  /** Throws DuplicateRecordError if another user has the email address. */
+  updateProfile(id: string, changes: Partial<UserProfile>): Promise<User | null>;
+}
+
+/** The ID is chosen before saving, because the token that is hashed contains it. */
+export type NewSession = Pick<Session, 'id' | 'userId' | 'refreshTokenHash' | 'expiresAt'>;
+
+export interface SessionRepository {
+  create(session: NewSession): Promise<Session>;
+  /** Also finds expired and revoked sessions. */
+  findById(id: string): Promise<Session | null>;
+  /**
+   * Replaces the token of a session that is neither expired nor revoked, in one atomic step.
+   * Returns false if there is none with exactly this user and token.
+   */
+  rotate(
+    current: Pick<Session, 'id' | 'userId' | 'refreshTokenHash'>,
+    next: Pick<Session, 'refreshTokenHash' | 'expiresAt'>,
+    now: Date,
+  ): Promise<boolean>;
+  /** Does nothing if the session is unknown or already revoked. */
+  revoke(id: string, now: Date): Promise<void>;
+}
+
+// Families. The members are scoped to their family, like all records.
+
+/** `id` only for the family that takes over the records from before signing in existed. */
+export type NewFamily = Pick<Family, 'ownerUserId' | 'name'> & { id?: string | undefined };
+
+export interface FamilyRepository {
+  /** Throws DuplicateRecordError if the user has a family or the ID is taken. */
+  create(family: NewFamily): Promise<Family>;
+  findById(id: string): Promise<Family | null>;
+  findByOwner(userId: string): Promise<Family | null>;
+  rename(id: string, name: string): Promise<Family | null>;
+  listIds(): Promise<string[]>;
+}
+
+export interface FamilyMemberFields {
+  firstName: string;
+  lastName?: string | null | undefined;
+  relationship?: Relationship | undefined;
+  dateOfBirth?: string | null | undefined;
+}
+
+export interface FamilyMemberRepository {
+  /** Throws DuplicateRecordError for a second profile of the owner. */
+  create(
+    familyId: string,
+    fields: FamilyMemberFields & { relationship: Relationship },
+  ): Promise<FamilyMember>;
+  /** Also finds archived members. */
+  findById(familyId: string, id: string): Promise<FamilyMember | null>;
+  /** Also finds archived members. */
+  findByIds(familyId: string, ids: readonly string[]): Promise<FamilyMember[]>;
+  /** The profile with the relationship `self`. */
+  findOwner(familyId: string): Promise<FamilyMember | null>;
+  /** The owner first, then in the order they were added. */
+  list(familyId: string, filter: { archived: boolean }): Promise<FamilyMember[]>;
+  update(
+    familyId: string,
+    id: string,
+    changes: Partial<FamilyMemberFields>,
+  ): Promise<FamilyMember | null>;
+  /** Resolves to null if there is no such member, or if it is already in that state. */
+  setArchived(familyId: string, id: string, archivedAt: Date | null): Promise<FamilyMember | null>;
 }
 
 export interface Repositories {
@@ -254,4 +357,8 @@ export interface Repositories {
   attachments: AttachmentRepository;
   agentDrafts: AgentDraftRepository;
   agentAuditLogs: AgentAuditLogRepository;
+  users: UserRepository;
+  sessions: SessionRepository;
+  families: FamilyRepository;
+  familyMembers: FamilyMemberRepository;
 }

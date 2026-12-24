@@ -29,10 +29,13 @@ interface Point {
 export function SpendingChart({
   data: { months, series },
   currencies,
+  hasPeriod,
 }: {
   data: MonthlyTotalsDto;
   /** Every currency with expenses, also those without any in these months. */
   currencies: readonly string[];
+  /** Whether the months are those of a chosen period. */
+  hasPeriod: boolean;
 }) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<string>();
@@ -45,7 +48,9 @@ export function SpendingChart({
         if (!totals) {
           return (
             <p className="py-8 text-muted-foreground">
-              {t('overview.noRecentSpending', { currency })}
+              {t(hasPeriod ? 'overview.noSpendingInPeriod' : 'overview.noRecentSpending', {
+                currency,
+              })}
             </p>
           );
         }

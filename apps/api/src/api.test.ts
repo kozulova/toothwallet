@@ -6,11 +6,13 @@ import { healthReportSchema, problemSchema } from '@toothwallet/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { AUTH_ENV } from './auth/google-tokens.test-support.js';
 import { createApp } from './create-app.js';
 
 // No database is running at this address. The connected case is covered in packages/database and by
 // HealthService, and the API must work without one.
 const env = parseEnv(apiEnvSchema, {
+  ...AUTH_ENV,
   MONGODB_URI: 'mongodb://127.0.0.1:1/toothwallet',
   LOG_LEVEL: 'silent',
 });

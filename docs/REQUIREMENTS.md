@@ -12,7 +12,7 @@ Each requirement has an ID used in the [roadmap](ROADMAP.md) and in test names. 
 | VIS-2 | A visit must have a date. Every other field is optional, because old visits are often half remembered. |
 | VIS-3 | A visit can reference one clinic. A new clinic can be created without leaving the visit form. |
 | VIS-4 | A visit can record a dentist name and specialty. Previously used names are suggested. |
-| VIS-5 | A visit can contain 0 to 30 treatments, each with a type, an optional description and 0 to 32 teeth. |
+| VIS-5 | A visit can contain 0 to 30 treatments, each with a type, an optional description and any number of teeth, each once. |
 | VIS-6 | A treatment with no teeth is treated as general (for example, a cleaning). |
 | VIS-7 | A visit can have free-text notes. |
 | VIS-8 | Visits can be filtered by date range, clinic, treatment type and tooth, newest first. With both a type and a tooth, both must apply to the same treatment. |
@@ -23,7 +23,7 @@ Each requirement has an ID used in the [roadmap](ROADMAP.md) and in test names. 
 
 | ID | Requirement |
 |---|---|
-| TTH-1 | Teeth use FDI numbers for permanent teeth: 11–18, 21–28, 31–38, 41–48. Anything else is rejected. |
+| TTH-1 | Teeth use FDI numbers: 11–18, 21–28, 31–38 and 41–48 for permanent teeth, 51–55, 61–65, 71–75 and 81–85 for baby teeth (FAM-18). Anything else is rejected. |
 | TTH-2 | The user can open a tooth and see every treatment that involved it, newest first. |
 | TTH-3 | A tooth chart shows which teeth have recorded treatments. |
 | TTH-4 | Wherever a tooth is chosen or confirmed, its name is shown with its number ("16, upper right first molar"). FDI and US Universal numbers overlap, so a number alone is ambiguous. **(added)** |
@@ -123,7 +123,7 @@ Each requirement has an ID used in the [roadmap](ROADMAP.md) and in test names. 
 | BR-2 | Each expense carries its own currency. Every aggregate is keyed by currency. |
 | BR-3 | Visit and expense dates are calendar dates (`YYYY-MM-DD`) without time or time zone. |
 | BR-4 | "Future" means later than today's UTC date plus one day, so users ahead of UTC are never blocked. The earliest accepted date is 1900-01-01. |
-| BR-5 | Every record belongs to an owner, and every query filters by owner. |
+| BR-5 | Every record belongs to a family, and every query filters by family. |
 | BR-6 | A visit's cost is the sum of its linked expenses, per currency. Treatments have no price field, so there is one source of truth. |
 | BR-7 | Expenses are not split between teeth or treatments. Tooth history does not claim a cost per tooth. |
 
@@ -150,3 +150,53 @@ Each requirement has an ID used in the [roadmap](ROADMAP.md) and in test names. 
 - The computer's own account and disk encryption protect the data at rest.
 - The user is responsible for backups; the README will document how to make one.
 - An MCP host sends whatever it reads to its AI provider. The setup guide must say this clearly.
+
+## 5. Family management
+
+All of these are built. Where sections 1 to 4 differ, this section applies.
+
+| ID | Requirement |
+|---|---|
+| FAM-1 | Only the family owner can sign in. Members have no account, login, Google identity or session. |
+| FAM-2 | A user owns exactly one family, and a family has exactly one owner. |
+| FAM-3 | The first sign-in creates the family and the owner's profile with the relationship `self`. Repeating it creates nothing twice. |
+| FAM-4 | The owner can add members with a first name and a relationship: spouse, child or other. Last name and date of birth are optional. |
+| FAM-5 | The owner can edit the family name and all profiles. The relationship of the own profile cannot change. |
+| FAM-6 | Removing a member archives it. Its records stay and count in all totals. |
+| FAM-7 | The owner's profile cannot be archived. |
+| FAM-8 | Archived members are not in normal lists and cannot get new records. Their existing records can be read, corrected and deleted. |
+| FAM-9 | An archived member can be restored. **(added: otherwise a wrong click could not be undone)** |
+| FAM-10 | Every visit, expense and file belongs to one member. Clinics belong to the family. |
+| FAM-11 | An expense or file that is linked has the member of what it is linked to. |
+| FAM-12 | Visits, expenses and files can be shown for the family or for one member. |
+| FAM-13 | The tooth chart, tooth history and export always show exactly one member. |
+| FAM-14 | The overview shows the totals of the family, of each member and of the current year, always per currency, and recent activity. It can be limited to a member and a period. |
+| FAM-15 | Records of another family cannot be read, changed or detected. |
+| FAM-16 | Agents can list members and must say who an entry is for. If it is not clear and there are several active members, it is reported as missing. The question to the user names the person. **(added: the prompts do not mention agents)** |
+| FAM-17 | Existing records are kept and assigned to the owner's profile. |
+| FAM-18 | The 20 primary teeth in FDI notation (51–55, 61–65, 71–75, 81–85) can be recorded for every member, next to the permanent ones. |
+
+**Not included:** several managers, transferring a family, accounts for members, permissions, appointments, pictures of members.
+
+### Acceptance criteria
+
+| # | Given | When | Then | Covers |
+|---|---|---|---|---|
+| 1 | A new Google account | It signs in | A user, a family and one `self` profile exist | FAM-1 to 3 |
+| 2 | The same account | It signs in twice at the same time | Still one of each | FAM-3 |
+| 3 | A user without a family, after an interrupted first attempt | They sign in | The missing parts are added | FAM-3 |
+| 4 | The owner | Adds a spouse, a child without date of birth and another person | All are listed, the owner first | FAM-4 |
+| 5 | A member without first name, with the relationship `self` or with a future date of birth | Is submitted | It is refused, and the field is named | FAM-4 |
+| 6 | A child with 2 visits | Is archived | The child disappears from the list, the visits stay, and the family total does not change | FAM-6, 8 |
+| 7 | The own profile | Is archived | Refused with `OWNER_NOT_ARCHIVABLE` | FAM-7 |
+| 8 | An archived member | A visit is added | Refused with `MEMBER_ARCHIVED` | FAM-8 |
+| 9 | An archived member | Is restored | Listed again with all records | FAM-9 |
+| 10 | Families A and B | A uses an ID of B in every endpoint | The answer is the same as for an unknown ID, and nothing of B changes | FAM-15 |
+| 11 | Any endpoint | Is called with a `familyId` in the body or query | Refused | FAM-15 |
+| 12 | No access token | Any endpoint except health and sign-in is called | 401 | FAM-1 |
+| 13 | A visit with an expense and a file | Its member is changed | All three have the new member | FAM-11 |
+| 14 | Two members treated at tooth 16 | The tooth history of one is opened | It shows only that person's treatments | FAM-13 |
+| 15 | Expenses in EUR and JPY for two members, one archived | The overview is opened | One exact total per member and currency; their sum equals the family total per currency | FAM-14 |
+| 16 | A family with several members | An agent prepares "a crown yesterday" | The member is reported as missing and nothing is guessed | FAM-16 |
+| 17 | A database from before this change | It is migrated | All records belong to the owner's profile, and every total is unchanged | FAM-17 |
+| 18 | A child | A filling at tooth 55 is saved | It appears in the chart and the tooth history with its name | FAM-18 |

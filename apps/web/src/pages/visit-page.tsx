@@ -7,6 +7,8 @@ import { CurrencyTotals, MoneyText } from '@/components/money';
 import { PageHeader } from '@/components/page-header';
 import { useReturnState } from '@/components/route-dialog';
 import { Button } from '@/components/ui/button';
+import { memberName } from '@/features/family/use-member-labels';
+import { useMemberName } from '@/features/family/use-members';
 import { AddFilesDialog } from '@/features/files/add-files-dialog';
 import { FileList } from '@/features/files/file-list';
 import { AgentLabel } from '@/features/system/agent-label';
@@ -39,6 +41,7 @@ export function Component() {
 function VisitDetails({ visit }: { visit: VisitDetailDto }) {
   const { t } = useTranslation();
   const labels = useLabels();
+  const nameOfMember = useMemberName();
   const navigate = useNavigate();
   const [isDeleting, setDeleting] = useState(false);
   const teeth = [...new Set(visit.treatments.flatMap(({ toothNumbers }) => toothNumbers))].sort(
@@ -49,7 +52,11 @@ function VisitDetails({ visit }: { visit: VisitDetailDto }) {
     <>
       <PageHeader
         title={labels.date(visit.visitDate)}
-        subtitle={[visit.clinic?.name ?? t('clinics.none'), visit.dentist?.name]
+        subtitle={[
+          nameOfMember(visit.member),
+          visit.clinic?.name ?? t('clinics.none'),
+          visit.dentist?.name,
+        ]
           .filter(Boolean)
           .join(' · ')}
         backTo={{ to: '/history', label: t('sections.history.title') }}
@@ -69,6 +76,11 @@ function VisitDetails({ visit }: { visit: VisitDetailDto }) {
         }
       />
 
+      {visit.member.isArchived && (
+        <p className="mb-8 rounded-md bg-card px-4 py-3 text-sm">
+          {t('family.archivedNote', { name: memberName(visit.member) })}
+        </p>
+      )}
       <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="flex flex-col gap-10">
           <Information visit={visit} />
@@ -148,6 +160,7 @@ function Expenses({ visit }: { visit: VisitDetailDto }) {
   const { t } = useTranslation();
   const labels = useLabels();
   const state = useReturnState();
+  if (visit.member.isArchived && visit.expenses.length === 0) return null;
 
   return (
     <Section title={t('sections.expenses.title')}>
@@ -184,11 +197,13 @@ function Expenses({ visit }: { visit: VisitDetailDto }) {
           </ul>
         </>
       )}
-      <Button asChild variant="outline">
-        <Link to={`/expenses/new?visitId=${visit.id}`} state={state}>
-          {t('actions.addExpense')}
-        </Link>
-      </Button>
+      {!visit.member.isArchived && (
+        <Button asChild variant="outline">
+          <Link to={`/expenses/new?visitId=${visit.id}`} state={state}>
+            {t('actions.addExpense')}
+          </Link>
+        </Button>
+      )}
     </Section>
   );
 }
@@ -196,6 +211,7 @@ function Expenses({ visit }: { visit: VisitDetailDto }) {
 function Files({ visit }: { visit: VisitDetailDto }) {
   const { t } = useTranslation();
   const [isAdding, setAdding] = useState(false);
+  if (visit.member.isArchived && visit.attachments.length === 0) return null;
 
   return (
     <Section title={t('files.title')}>
@@ -204,9 +220,11 @@ function Files({ visit }: { visit: VisitDetailDto }) {
           <FileList files={visit.attachments} within="visit" />
         </div>
       )}
-      <Button variant="outline" onClick={() => setAdding(true)}>
-        {t('files.add')}
-      </Button>
+      {!visit.member.isArchived && (
+        <Button variant="outline" onClick={() => setAdding(true)}>
+          {t('files.add')}
+        </Button>
+      )}
       {isAdding && <AddFilesDialog link={{ visitId: visit.id }} onClose={() => setAdding(false)} />}
     </Section>
   );

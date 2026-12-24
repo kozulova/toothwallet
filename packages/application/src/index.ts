@@ -1,4 +1,6 @@
 export * from './attachments/attachment-service.js';
+export * from './auth/session-service.js';
+export * from './auth/user-service.js';
 export * from './clinics/clinic-service.js';
 export type * from './context.js';
 export * from './create-services.js';
@@ -6,6 +8,8 @@ export * from './dashboard/dashboard-service.js';
 export * from './drafts/draft-service.js';
 export * from './expenses/expense-service.js';
 export * from './exports/export-service.js';
+export * from './families/family-member-service.js';
+export * from './families/family-service.js';
 export * from './files/file-service.js';
 export * from './health/health-service.js';
 export type * from './ports.js';

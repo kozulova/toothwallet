@@ -26,5 +26,8 @@ export function parseEnv<Schema extends z.ZodType>(
   const problems = result.error.issues.map(
     (issue) => `  ${issue.path.join('.')}: ${issue.message}`,
   );
-  throw new ConfigError(`Invalid Toothwallet configuration:\n${problems.join('\n')}`);
+  throw new ConfigError(
+    `Invalid Toothwallet configuration:\n${problems.join('\n')}\n` +
+      'Set the values in the file .env, then start again. .env.example explains them.',
+  );
 }

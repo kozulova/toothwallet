@@ -228,7 +228,24 @@ The chart is seen from the front, as a dentist sees the patient. The **patient's
  I incisor   C canine   P premolar   M molar
 ```
 
-There are exactly 32 teeth, 8 per quadrant: 2 incisors, 1 canine, 2 premolars, 3 molars. The third molar (8) is outermost. Third molars are always shown, although not everyone has them.
+There are 32 permanent teeth, 8 per quadrant: 2 incisors, 1 canine, 2 premolars, 3 molars. The third molar (8) is outermost. Third molars are always shown, although not everyone has them.
+
+### Baby teeth
+
+A switch above the chart shows either the permanent teeth or the 20 baby teeth, never both at once. Each button says how many teeth of its kind are marked, for example "Baby teeth (1)", so nothing is hidden unnoticed.
+
+```text
+ 55  54  53  52  51 │ 61  62  63  64  65
+ M   M   C   I   I  │ I   I   C   M   M
+────────────────────┼────────────────────
+ M   M   C   I   I  │ I   I   C   M   M
+ 85  84  83  82  81 │ 71  72  73  74  75
+```
+
+- They stand next to the middle, where the teeth that follow them will be.
+- The chart starts with the kind that is marked. Without any, it starts with baby teeth for children under six with a date of birth, otherwise with permanent teeth. Both can always be chosen, because many children have both kinds.
+- The read-only chart of a visit shows every kind that was treated.
+- Names always contain "baby" ("upper right second baby molar"), because a child of eight has both a first molar and a first baby molar on the same side.
 
 ### Drawing
 

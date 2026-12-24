@@ -8,6 +8,8 @@ import { FormDialog } from '@/components/route-dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
+import { MemberSelect } from '@/features/family/member-select';
+import { useEveryone } from '@/features/family/use-members';
 import { VisitCombobox } from '@/features/visits/visit-combobox';
 import { useLabels } from '@/hooks/use-labels';
 
@@ -21,8 +23,11 @@ export function EditFileDialog({ file, onClose }: { file: AttachmentDto; onClose
   const update = useUpdateFile(file.id);
   const [kind, setKind] = useState(file.kind);
   const [visitId, setVisitId] = useState(file.visitId ?? '');
+  const [familyMemberId, setFamilyMemberId] = useState(file.member.id);
+  const { isShared } = useEveryone();
   // A file belongs to a visit or to an expense, so a new visit replaces the expense.
   const keepsExpense = Boolean(file.expenseId) && !visitId;
+  const isLinked = Boolean(visitId) || keepsExpense;
 
   function save(event: FormEvent): void {
     event.preventDefault();
@@ -30,7 +35,13 @@ export function EditFileDialog({ file, onClose }: { file: AttachmentDto; onClose
     event.stopPropagation();
     if (update.isPending) return;
     update.mutate(
-      { kind, visitId: visitId || null, expenseId: keepsExpense ? file.expenseId : null },
+      {
+        kind,
+        visitId: visitId || null,
+        expenseId: keepsExpense ? file.expenseId : null,
+        // With a link, it is the family member of that record.
+        ...(!isLinked && { familyMemberId }),
+      },
       {
         onSuccess: () => {
           toast.success(t('files.saved'));
@@ -72,6 +83,17 @@ export function EditFileDialog({ file, onClose }: { file: AttachmentDto; onClose
             </p>
           )}
         </div>
+        {isShared && !isLinked && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-member`}>{t('family.member')}</Label>
+            <MemberSelect
+              id={`${id}-member`}
+              current={file.member}
+              value={familyMemberId}
+              onChange={(event) => setFamilyMemberId(event.target.value)}
+            />
+          </div>
+        )}
         {update.isError && (
           <p role="alert" className="text-sm text-destructive">
             {t('states.actionFailed')}

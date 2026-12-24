@@ -7,7 +7,11 @@ import type {
   Dentist,
   DraftResult,
   Expense,
+  Family,
+  FamilyMember,
+  Session,
   Treatment,
+  User,
 } from '@toothwallet/domain';
 import type { Types } from 'mongoose';
 
@@ -17,23 +21,34 @@ import type { Types } from 'mongoose';
  */
 type Stored<Entity, References extends keyof Entity = never> = Omit<
   Entity,
-  'id' | 'ownerId' | References
-> & { _id: Types.ObjectId; ownerId: Types.ObjectId } & Record<References, Types.ObjectId | null>;
+  'id' | 'familyId' | References
+> & { _id: Types.ObjectId; familyId: Types.ObjectId } & Record<References, Types.ObjectId | null>;
 
 export type ClinicDocument = Stored<Clinic>;
 
 export type TreatmentDocument = Omit<Treatment, 'id'> & { _id: Types.ObjectId };
 
-export type DentalVisitDocument = Omit<Stored<DentalVisit, 'clinicId'>, 'treatments'> & {
-  dentist: Dentist | null;
-  treatments: TreatmentDocument[];
-};
+type OfMember = { familyMemberId: Types.ObjectId };
 
-export type ExpenseDocument = Omit<Stored<Expense, 'visitId' | 'clinicId'>, 'amount'> & {
-  amount: Types.Decimal128;
-};
+export type DentalVisitDocument = Omit<
+  Stored<DentalVisit, 'clinicId'>,
+  'treatments' | keyof OfMember
+> &
+  OfMember & {
+    dentist: Dentist | null;
+    treatments: TreatmentDocument[];
+  };
 
-export type AttachmentDocument = Stored<Attachment, 'visitId' | 'expenseId'>;
+export type ExpenseDocument = Omit<
+  Stored<Expense, 'visitId' | 'clinicId'>,
+  'amount' | keyof OfMember
+> &
+  OfMember & {
+    amount: Types.Decimal128;
+  };
+
+export type AttachmentDocument = Omit<Stored<Attachment, 'visitId' | 'expenseId'>, keyof OfMember> &
+  OfMember;
 
 export type DraftResultDocument = {
   [Key in keyof DraftResult]: DraftResult[Key] extends string[]
@@ -46,3 +61,20 @@ export type AgentDraftDocument = Omit<Stored<AgentDraft, 'agentConnectionId'>, '
 };
 
 export type AgentAuditLogDocument = Stored<AgentAuditLog, 'resourceId'>;
+
+export type UserDocument = Omit<User, 'id'> & { _id: Types.ObjectId; emailNormalized: string };
+
+export type SessionDocument = Omit<Session, 'id' | 'userId'> & {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+};
+
+export type FamilyDocument = Omit<Family, 'id' | 'ownerUserId'> & {
+  _id: Types.ObjectId;
+  ownerUserId: Types.ObjectId;
+};
+
+export type FamilyMemberDocument = Omit<FamilyMember, 'id' | 'familyId'> & {
+  _id: Types.ObjectId;
+  familyId: Types.ObjectId;
+};

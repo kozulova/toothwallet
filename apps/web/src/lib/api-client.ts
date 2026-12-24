@@ -1,98 +1,44 @@
-import { type Problem, problemSchema } from '@toothwallet/shared';
 import type { ZodType } from 'zod';
 
-const BASE_URL = '/api/v1';
+import { ApiError, type QueryParameters, send, sendForm, type UploadOptions } from './http';
+import { accessToken, forgetSession, refreshSession } from './session';
 
-export type QueryParameters = Record<string, string | number | boolean | undefined>;
+export { ApiError, type QueryParameters, type UploadOptions } from './http';
 
-/** A failed request. Without `problem`, the API could not be reached or gave no usable answer. */
-export class ApiError extends Error {
-  override readonly name = 'ApiError';
-
-  constructor(
-    readonly status: number,
-    readonly problem?: Problem,
-  ) {
-    super(problem?.detail ?? 'The API could not be reached');
-  }
-
-  get isNotFound(): boolean {
-    return this.problem?.code === 'NOT_FOUND';
-  }
-}
-
-function urlOf(path: string, query: QueryParameters = {}): string {
-  const parameters = new URLSearchParams(
-    Object.entries(query)
-      .filter(([, value]) => value !== undefined && value !== '')
-      .map(([name, value]) => [name, String(value)]),
-  );
-  return `${BASE_URL}${path}${parameters.size > 0 ? `?${parameters}` : ''}`;
-}
-
-const toError = (status: number, content: unknown) =>
-  new ApiError(status, problemSchema.safeParse(content).data);
-
-async function send(
-  method: string,
-  path: string,
-  { query, body, signal }: { query?: QueryParameters; body?: unknown; signal?: AbortSignal },
-): Promise<Response> {
-  let response: Response;
+/**
+ * Runs a request with the access token. If the token has expired, gets a new one and tries once
+ * more. Requests that fail at the same time share one refresh.
+ */
+async function authorized<T>(run: (token: string | undefined) => Promise<T>): Promise<T> {
+  const token = accessToken();
   try {
-    response = await fetch(urlOf(path, query), {
-      method,
-      ...(signal && { signal }),
-      ...(body !== undefined && {
-        body: JSON.stringify(body),
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    });
+    return await run(token);
   } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new ApiError(0);
+    if (!isUnauthenticated(error)) throw error;
   }
 
-  if (!response.ok) {
-    throw toError(response.status, await response.json().catch(() => undefined));
+  // Another request may have refreshed it in the meantime.
+  if (accessToken() === token) await refreshSession();
+  try {
+    return await run(accessToken());
+  } catch (error) {
+    // Not even a new token is accepted, so signing in again is the only way out.
+    if (isUnauthenticated(error)) forgetSession();
+    throw error;
   }
-  return response;
 }
 
-async function request(...parameters: Parameters<typeof send>): Promise<unknown> {
-  const response = await send(...parameters);
+const isUnauthenticated = (error: unknown): boolean =>
+  error instanceof ApiError && error.isUnauthenticated;
+
+type RequestOptions = Omit<NonNullable<Parameters<typeof send>[2]>, 'accessToken'>;
+
+const sendAuthorized = (method: string, path: string, options: RequestOptions) =>
+  authorized((token) => send(method, path, { ...options, accessToken: token }));
+
+async function request(method: string, path: string, options: RequestOptions): Promise<unknown> {
+  const response = await sendAuthorized(method, path, options);
   return response.status === 204 ? undefined : response.json().catch(() => undefined);
-}
-
-export interface UploadOptions {
-  /** Called with a value from 0 to 1. */
-  onProgress?: (progress: number) => void;
-  signal?: AbortSignal;
-}
-
-/** Uses XMLHttpRequest, because fetch cannot report upload progress. */
-function sendForm(
-  path: string,
-  form: FormData,
-  { onProgress, signal }: UploadOptions,
-): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const upload = new XMLHttpRequest();
-    upload.open('POST', urlOf(path));
-    upload.responseType = 'json';
-    upload.upload.addEventListener('progress', ({ loaded, total }) => {
-      if (total > 0) onProgress?.(loaded / total);
-    });
-    upload.addEventListener('load', () => {
-      const { status, response } = upload as { status: number; response: unknown };
-      if (status >= 200 && status < 300) resolve(response);
-      else reject(toError(status, response));
-    });
-    upload.addEventListener('error', () => reject(new ApiError(0)));
-    upload.addEventListener('abort', () => reject(new ApiError(0)));
-    signal?.addEventListener('abort', () => upload.abort());
-    upload.send(form);
-  });
 }
 
 /** Every JSON response is checked against the schema that the API uses too. */
@@ -115,11 +61,17 @@ export const api = {
     schema: ZodType<T>,
     form: FormData,
     options: UploadOptions = {},
-  ): Promise<T> => schema.parse(await sendForm(path, form, options)),
-  download: async (path: string, query: QueryParameters): Promise<Blob> =>
-    (await send('GET', path, { query })).blob(),
-  /** For links and images that the browser loads by itself. */
-  url: urlOf,
+  ): Promise<T> =>
+    schema.parse(
+      await authorized((token) => sendForm(path, form, { ...options, accessToken: token })),
+    ),
+  /** Files too, because a link or image of the browser cannot send the access token. */
+  download: async (
+    path: string,
+    query: QueryParameters = {},
+    signal?: AbortSignal,
+  ): Promise<Blob> =>
+    (await sendAuthorized('GET', path, { query, ...(signal && { signal }) })).blob(),
   delete: async (path: string): Promise<void> => {
     await request('DELETE', path, {});
   },

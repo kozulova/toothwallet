@@ -1,6 +1,9 @@
 import type {
   AttachmentDto,
+  AuthSessionDto,
   ClinicDto,
+  FamilyDto,
+  FamilyMemberDto,
   DashboardDto,
   ExpenseDto,
   VisitDetailDto,
@@ -13,6 +16,42 @@ const timestamps = {
 };
 
 export const id = (digit: number): string => String(digit).repeat(24);
+
+export const authSession: AuthSessionDto = {
+  accessToken: 'token-1',
+  user: {
+    id: id(9),
+    email: 'ann@example.com',
+    name: 'Ann Example',
+    avatarUrl: null,
+  },
+};
+
+const person = { lastName: 'Example', dateOfBirth: null, archivedAt: null };
+export const owner: FamilyMemberDto = {
+  ...person,
+  id: id(6),
+  firstName: 'Ann',
+  relationship: 'self',
+};
+export const child: FamilyMemberDto = {
+  ...person,
+  id: id(7),
+  firstName: 'Tom',
+  relationship: 'child',
+  dateOfBirth: '2018-03-05',
+};
+export const reference = ({ id, firstName, lastName, archivedAt }: FamilyMemberDto) => ({
+  id,
+  firstName,
+  lastName,
+  isArchived: archivedAt !== null,
+});
+
+export const family: FamilyDto = { id: id(8), name: 'Example', members: [owner, child] };
+
+/** The default in tests: nobody else, so the app mentions no members. */
+export const alone: FamilyDto = { ...family, members: [owner] };
 
 export const clinic: ClinicDto = {
   id: id(1),
@@ -29,6 +68,7 @@ export const clinic: ClinicDto = {
 
 export const expense: ExpenseDto = {
   id: id(3),
+  member: reference(owner),
   paymentDate: '2026-12-01',
   amount: '400.00',
   currency: 'USD',
@@ -43,6 +83,7 @@ export const expense: ExpenseDto = {
 
 export const visit: VisitDetailDto = {
   id: id(2),
+  member: reference(owner),
   visitDate: '2026-12-01',
   clinic: { id: clinic.id, name: clinic.name, address: clinic.address, phone: clinic.phone },
   dentist: { name: 'Dr. Sample', specialty: null },
@@ -67,6 +108,7 @@ export const visit: VisitDetailDto = {
 
 export const file: AttachmentDto = {
   id: id(5),
+  member: reference(owner),
   kind: 'receipt',
   visitId: visit.id,
   expenseId: null,
@@ -80,6 +122,8 @@ export const emptyDashboard: DashboardDto = {
   visitCount: 0,
   clinicCount: 0,
   totalsByCurrency: [],
+  byMember: [],
+  currentYear: { year: 2026, totalsByCurrency: [] },
   recentVisits: [],
   recentExpenses: [],
   recentActivity: [],

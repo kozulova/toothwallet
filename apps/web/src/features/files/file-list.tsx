@@ -1,6 +1,6 @@
 import type { AttachmentDto } from '@toothwallet/shared';
 import { FileText } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -9,11 +9,13 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ItemMenu } from '@/components/list-parts';
 import { useReturnState } from '@/components/route-dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useMemberName } from '@/features/family/use-members';
 import { useLabels } from '@/hooks/use-labels';
 import { formatFileSize, localDay } from '@/lib/format';
 
-import { fileUrl, useDeleteFile } from './api';
+import { useDeleteFile } from './api';
 import { EditFileDialog } from './edit-file-dialog';
+import { downloadFile, openFile, usePreview } from './file-content';
 import { FileName } from './file-name';
 
 interface FileListProps {
@@ -59,7 +61,11 @@ function FileRow({
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
+  const run = (action: typeof openFile) => () =>
+    void action(file).catch(() => toast.error(t('files.loadFailed', { name: file.fileName })));
+  const nameOfMember = useMemberName();
   const details = [
+    !within && nameOfMember(file.member),
     labels.attachmentKind(file.kind),
     formatFileSize(file.size),
     !within && t('files.addedOn', { date: labels.date(localDay(file.createdAt)) }),
@@ -70,31 +76,22 @@ function FileRow({
     <li className="flex items-center gap-3 py-2">
       <Thumbnail file={file} />
       <div className="min-w-0 flex-1">
-        <a
-          href={fileUrl(file.id)}
-          target="_blank"
-          rel="noreferrer"
+        <button
+          type="button"
+          onClick={run(openFile)}
           aria-label={t('files.openNamed', { name: file.fileName })}
-          className="flex min-h-6 font-medium underline-offset-4 hover:underline"
+          className="flex min-h-6 max-w-full text-left font-medium underline-offset-4 hover:underline"
         >
           <FileName name={file.fileName} />
-        </a>
+        </button>
         <p className="text-sm text-muted-foreground">
           {details.filter(Boolean).join(' · ')}
           {!within && <LinkedRecord file={file} />}
         </p>
       </div>
       <ItemMenu label={file.fileName}>
-        <DropdownMenuItem asChild>
-          <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
-            {t('files.open')}
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <a href={fileUrl(file.id, { download: true })} download={file.fileName}>
-            {t('files.download')}
-          </a>
-        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={run(openFile)}>{t('files.open')}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={run(downloadFile)}>{t('files.download')}</DropdownMenuItem>
         <DropdownMenuItem onSelect={onEdit}>{t('files.edit')}</DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={onDelete}>
           {t('files.delete')}
@@ -113,14 +110,21 @@ function Thumbnail({ file }: { file: AttachmentDto }) {
       </span>
     );
   }
-  return (
-    <img
-      src={fileUrl(file.id)}
-      alt=""
-      loading="lazy"
-      className={`${frame} object-cover text-[0]`}
-    />
-  );
+  return <Picture file={file} className={frame} />;
+}
+
+function Picture({ file, className }: { file: AttachmentDto; className: string }) {
+  const image = useRef<HTMLImageElement>(null);
+  const picture = usePreview(file, image);
+
+  useEffect(() => {
+    if (!picture || !image.current) return;
+    const url = URL.createObjectURL(picture);
+    image.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [picture]);
+
+  return <img ref={image} alt="" className={`${className} object-cover`} />;
 }
 
 function LinkedRecord({ file: { visitId, expenseId } }: { file: AttachmentDto }) {

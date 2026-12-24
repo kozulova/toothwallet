@@ -19,14 +19,21 @@ import {
   fails,
   idSchema,
   isOrderedRange,
+  memberFilterSchema,
+  memberReferenceSchema,
+  memberTotalSchema,
   optionalText,
   ORDERED_RANGE_ERROR,
   pageOf,
   pageQueryFields,
+  REQUIRED_MEMBER_ERROR,
   timestampSchema,
 } from './fields.js';
 
 const expenseFields = z.strictObject({
+  familyMemberId: idSchema
+    .optional()
+    .describe("Required without a visit. Otherwise it is the visit's family member"),
   paymentDate: calendarDateSchema,
   amount: amountSchema.refine(
     isPlainAmount,
@@ -64,14 +71,20 @@ const AMOUNT_ERROR = {
   },
 };
 
-export const createExpenseSchema = expenseFields
+/** Without the rule about the member, whom an agent may not know yet. */
+export const expenseDraftFields = expenseFields
   .refine(hasValidAmount, AMOUNT_ERROR)
   .refine(hasOneLink, ONE_LINK_ERROR);
+
+export const createExpenseSchema = expenseDraftFields.refine(
+  ({ familyMemberId, visitId }) => Boolean(familyMemberId ?? visitId),
+  REQUIRED_MEMBER_ERROR,
+);
 export type CreateExpenseInput = z.output<typeof createExpenseSchema>;
 
-/** An expense that is prepared together with its visit, which decides the link and the clinic. */
+/** An expense that is prepared together with its visit, which decides the link, the member and the clinic. */
 export const visitExpenseSchema = expenseFields
-  .omit({ visitId: true, clinicId: true })
+  .omit({ familyMemberId: true, visitId: true, clinicId: true })
   .extend({ paymentDate: calendarDateSchema.optional().describe('The visit date if left out') })
   .refine(hasValidAmount, AMOUNT_ERROR);
 export type VisitExpenseInput = z.output<typeof visitExpenseSchema>;
@@ -81,6 +94,7 @@ export const updateExpenseSchema = expenseFields.partial().refine(hasOneLink, ON
 export type UpdateExpenseInput = z.output<typeof updateExpenseSchema>;
 
 const expenseFilterFields = {
+  memberId: memberFilterSchema,
   ...dateRangeFields,
   currency: currencySchema.optional(),
   category: z.enum(EXPENSE_CATEGORIES).optional(),
@@ -105,6 +119,7 @@ export type ExpenseSummaryQuery = z.output<typeof expenseSummaryQuerySchema>;
 
 export const expenseSchema = z.object({
   id: idSchema,
+  member: memberReferenceSchema,
   paymentDate: calendarDateSchema,
   amount: amountSchema,
   currency: z.string(),
@@ -134,6 +149,9 @@ export type MonthlyTotalsDto = z.infer<typeof monthlyTotalsSchema>;
 export const expenseSummarySchema = z.object({
   totalsByCurrency: z.array(currencyTotalSchema),
   byCategory: z.array(currencyTotalSchema.extend({ category: z.enum(EXPENSE_CATEGORIES) })),
+  byMember: z
+    .array(memberTotalSchema)
+    .describe('One entry per family member and currency, archived members included'),
   byMonth: monthlyTotalsSchema,
 });
 export type ExpenseSummaryDto = z.infer<typeof expenseSummarySchema>;

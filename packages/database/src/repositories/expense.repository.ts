@@ -35,31 +35,31 @@ export class MongoExpenseRepository implements ExpenseRepository {
   ) {}
 
   async create(
-    ownerId: string,
+    familyId: string,
     fields: ExpenseFields & { source: RecordSource },
   ): Promise<Expense> {
     const document = await validated(() =>
       this.model.create({
         ...toStored(fields),
         amount: storedAmount(fields.amount, fields.currency),
-        ownerId: requireId(ownerId),
+        familyId: requireId(familyId),
       }),
     );
     return toExpense(document);
   }
 
-  async findById(ownerId: string, id: string): Promise<Expense | null> {
-    const document = await this.find(ownerId, id);
+  async findById(familyId: string, id: string): Promise<Expense | null> {
+    const document = await this.find(familyId, id);
     return document && toExpense(document);
   }
 
   async list(
-    ownerId: string,
+    familyId: string,
     filter: ExpenseFilter,
     page: PageRequest,
     sort: SortOrder = 'newest',
   ): Promise<Page<Expense>> {
-    const query = await this.toQuery(ownerId, filter);
+    const query = await this.toQuery(familyId, filter);
     const direction = sort === 'oldest' ? 1 : -1;
     const documents = await this.model
       .find(query)
@@ -71,21 +71,32 @@ export class MongoExpenseRepository implements ExpenseRepository {
     return { items: documents.map(toExpense), totalItems };
   }
 
-  async listByVisits(ownerId: string, visitIds: readonly string[]): Promise<Expense[]> {
+  async listByVisits(familyId: string, visitIds: readonly string[]): Promise<Expense[]> {
     const documents = await this.model
-      .find({ ownerId: requireId(ownerId), visitId: anyOf(visitIds) })
+      .find({ familyId: requireId(familyId), visitId: anyOf(visitIds) })
       .sort({ paymentDate: 1, _id: 1 });
     return documents.map(toExpense);
   }
 
-  async totalsByCurrency(ownerId: string, filter: ExpenseFilter): Promise<CurrencyTotal[]> {
-    const match = await this.toQuery(ownerId, filter);
+  async totalsByCurrency(familyId: string, filter: ExpenseFilter): Promise<CurrencyTotal[]> {
+    const match = await this.toQuery(familyId, filter);
     const totals = await this.total([{ $match: match }], {});
     return totals.map(({ total }) => total);
   }
 
-  async totalsByCategory(ownerId: string, filter: ExpenseFilter) {
-    const match = await this.toQuery(ownerId, filter);
+  async totalsByMember(familyId: string, filter: ExpenseFilter) {
+    const match = await this.toQuery(familyId, filter);
+    const totals = await this.total([{ $match: match }], {
+      familyMemberId: { $toString: '$familyMemberId' },
+    });
+    return totals.map(({ key, total }) => ({
+      ...total,
+      familyMemberId: key.familyMemberId as string,
+    }));
+  }
+
+  async totalsByCategory(familyId: string, filter: ExpenseFilter) {
+    const match = await this.toQuery(familyId, filter);
     const totals = await this.total([{ $match: match }], { category: '$category' });
     return totals.map(({ key, total }) => ({
       ...total,
@@ -93,26 +104,26 @@ export class MongoExpenseRepository implements ExpenseRepository {
     }));
   }
 
-  async totalsByMonth(ownerId: string, filter: ExpenseFilter) {
-    const match = await this.toQuery(ownerId, filter);
+  async totalsByMonth(familyId: string, filter: ExpenseFilter) {
+    const match = await this.toQuery(familyId, filter);
     const totals = await this.total([{ $match: match }], {
       month: { $substrBytes: ['$paymentDate', 0, 'YYYY-MM'.length] },
     });
     return totals.map(({ key, total }) => ({ ...total, month: key.month as string }));
   }
 
-  async totalsByVisit(ownerId: string, visitIds: readonly string[]) {
+  async totalsByVisit(familyId: string, visitIds: readonly string[]) {
     const totals = await this.total(
-      [{ $match: { ownerId: requireId(ownerId), visitId: anyOf(visitIds) } }],
+      [{ $match: { familyId: requireId(familyId), visitId: anyOf(visitIds) } }],
       { visitId: { $toString: '$visitId' } },
     );
     return totals.map(({ key, total }) => ({ ...total, visitId: key.visitId as string }));
   }
 
-  async totalsByClinic(ownerId: string, clinicIds: readonly string[]) {
+  async totalsByClinic(familyId: string, clinicIds: readonly string[]) {
     const totals = await this.total(
       [
-        { $match: { ownerId: requireId(ownerId) } },
+        { $match: { familyId: requireId(familyId) } },
         {
           $lookup: {
             from: this.visits.collection.name,
@@ -158,11 +169,11 @@ export class MongoExpenseRepository implements ExpenseRepository {
   }
 
   async update(
-    ownerId: string,
+    familyId: string,
     id: string,
     changes: Partial<ExpenseFields>,
   ): Promise<Expense | null> {
-    const document = await this.find(ownerId, id);
+    const document = await this.find(familyId, id);
     if (!document) return null;
 
     // The amount depends on the currency, so changing either one checks both.
@@ -174,25 +185,32 @@ export class MongoExpenseRepository implements ExpenseRepository {
     return toExpense(document);
   }
 
-  async detachFromVisit(ownerId: string, visitId: string, clinicId: string | null): Promise<void> {
+  async moveWithVisit(familyId: string, visitId: string, familyMemberId: string): Promise<void> {
     await this.model.updateMany(
-      { ownerId: requireId(ownerId), visitId: requireId(visitId) },
+      { familyId: requireId(familyId), visitId: requireId(visitId) },
+      { $set: { familyMemberId: requireId(familyMemberId) } },
+    );
+  }
+
+  async detachFromVisit(familyId: string, visitId: string, clinicId: string | null): Promise<void> {
+    await this.model.updateMany(
+      { familyId: requireId(familyId), visitId: requireId(visitId) },
       { $set: { visitId: null, clinicId: toReference(clinicId) } },
     );
   }
 
-  async delete(ownerId: string, id: string): Promise<boolean> {
-    const result = await this.model.deleteOne({ _id: parseId(id), ownerId: requireId(ownerId) });
+  async delete(familyId: string, id: string): Promise<boolean> {
+    const result = await this.model.deleteOne({ _id: parseId(id), familyId: requireId(familyId) });
     return result.deletedCount === 1;
   }
 
-  private async find(ownerId: string, id: string) {
+  private async find(familyId: string, id: string) {
     const _id = parseId(id);
-    return _id ? this.model.findOne({ _id, ownerId: requireId(ownerId) }) : null;
+    return _id ? this.model.findOne({ _id, familyId: requireId(familyId) }) : null;
   }
 
-  private async toQuery(ownerId: string, filter: ExpenseFilter) {
-    const owner = requireId(ownerId);
+  private async toQuery(familyId: string, filter: ExpenseFilter) {
+    const family = requireId(familyId);
     const { clinicId, visitId, linkedToVisit, currency, category } = filter;
     const conditions = [];
 
@@ -202,14 +220,15 @@ export class MongoExpenseRepository implements ExpenseRepository {
     }
     if (clinicId !== undefined) {
       const clinic = requireId(clinicId);
-      const visitIds = await this.visits.distinct('_id', { ownerId: owner, clinicId: clinic });
+      const visitIds = await this.visits.distinct('_id', { familyId: family, clinicId: clinic });
       conditions.push({
         $or: [{ clinicId: clinic }, { visitId: trusted({ $in: visitIds }) }],
       });
     }
 
     return definedOnly({
-      ownerId: owner,
+      familyId: family,
+      familyMemberId: toReference(filter.memberId),
       _id: filter.ids && anyOf(filter.ids),
       paymentDate: dateRange(filter),
       currency: currency && String(currency),
@@ -227,6 +246,7 @@ function storedAmount(amount: string, currency: string): string {
 function toStored(fields: Partial<ExpenseFields>) {
   return definedOnly({
     ...fields,
+    familyMemberId: toReference(fields.familyMemberId),
     visitId: toReference(fields.visitId),
     clinicId: toReference(fields.clinicId),
   });
@@ -235,7 +255,8 @@ function toStored(fields: Partial<ExpenseFields>) {
 function toExpense(document: ExpenseDocument): Expense {
   return {
     id: document._id.toHexString(),
-    ownerId: document.ownerId.toHexString(),
+    familyId: document.familyId.toHexString(),
+    familyMemberId: document.familyMemberId.toHexString(),
     visitId: toIdString(document.visitId),
     clinicId: toIdString(document.clinicId),
     paymentDate: document.paymentDate,

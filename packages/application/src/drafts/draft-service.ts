@@ -26,7 +26,7 @@ import type { RequestContext } from '../context.js';
 import type { ExpenseService } from '../expenses/expense-service.js';
 import type { Clock, UnitOfWork } from '../ports.js';
 import type { Repositories } from '../repositories.js';
-import { rejectFutureDate } from '../support/rules.js';
+import { decideMember, rejectFutureDate } from '../support/rules.js';
 import type { VisitService } from '../visits/visit-service.js';
 import { type DraftContent, DraftReview } from './draft-review.js';
 import { readInput } from './read-input.js';
@@ -64,10 +64,18 @@ export class DraftService {
   async prepareVisit(context: RequestContext, input: unknown): Promise<DraftDto> {
     return this.audited(context, 'prepare', null, async () => {
       const { value, missingFields } = readInput<PrepareVisitInput>(prepareVisitSchema, input);
-      const { clinicName, newClinic, expenses = [], replacesDraftId, ...fields } = value;
+      const {
+        memberName,
+        clinicName,
+        newClinic,
+        expenses = [],
+        replacesDraftId,
+        ...fields
+      } = value;
 
       const clinic = await this.resolveClinic(context, clinicName, fields.clinicId);
-      const visit = { ...fields, clinicId: clinic.id };
+      const member = await this.resolveMember(context, memberName, fields.familyMemberId);
+      const visit = { ...fields, familyMemberId: member.id, clinicId: clinic.id };
       await this.services.visits.check(context, {
         visitDate: visit.visitDate,
         clinicId: visit.clinicId,
@@ -82,8 +90,8 @@ export class DraftService {
           type: 'create_visit',
           payload: { visit, newClinic, expenses: dated },
         },
-        missingFields: [...missingFields, ...clinic.missingFields],
-        warnings: clinic.warnings,
+        missingFields: [...member.missingFields, ...missingFields, ...clinic.missingFields],
+        warnings: [...member.warnings, ...clinic.warnings],
         replacesDraftId,
       });
     });
@@ -92,20 +100,21 @@ export class DraftService {
   async prepareExpense(context: RequestContext, input: unknown): Promise<DraftDto> {
     return this.audited(context, 'prepare', null, async () => {
       const { value, missingFields } = readInput<PrepareExpenseInput>(prepareExpenseSchema, input);
-      const { clinicName, replacesDraftId, ...fields } = value;
+      const { memberName, clinicName, replacesDraftId, ...fields } = value;
 
       const clinic = await this.resolveClinic(context, clinicName, fields.clinicId);
-      const expense = { ...fields, clinicId: clinic.id };
-      await this.services.expenses.check(context, {
-        paymentDate: expense.paymentDate,
-        visitId: expense.visitId,
-        clinicId: expense.clinicId,
+      const { visit } = await this.services.expenses.check(context, {
+        paymentDate: fields.paymentDate,
+        visitId: fields.visitId,
+        clinicId: clinic.id,
       });
+      const member = await this.resolveMember(context, memberName, fields.familyMemberId, visit);
+      const expense = { ...fields, familyMemberId: member.id, clinicId: clinic.id };
 
       return this.store(context, {
         content: { type: 'create_expense', payload: expense },
-        missingFields: [...missingFields, ...clinic.missingFields],
-        warnings: clinic.warnings,
+        missingFields: [...member.missingFields, ...missingFields, ...clinic.missingFields],
+        warnings: [...member.warnings, ...clinic.warnings],
         replacesDraftId,
       });
     });
@@ -137,7 +146,7 @@ export class DraftService {
     if (draft.status === 'confirmed') return this.toConfirmed(context, draft, true);
     return this.audited(context, 'confirm', draft.id, async () => {
       this.requireConfirmable(draft);
-      return toDraftDto(draft, await this.draftReview.describe(context.ownerId, contentOf(draft)));
+      return toDraftDto(draft, await this.draftReview.describe(context.familyId, contentOf(draft)));
     });
   }
 
@@ -150,7 +159,7 @@ export class DraftService {
     draftId: string,
     operations: readonly DraftOperation[],
   ): Promise<ConfirmedDraftDto> {
-    const { ownerId } = context;
+    const { familyId } = context;
     const draft = await this.find(context, draftId, operations);
     if (draft.status === 'confirmed') return this.toConfirmed(context, draft, true);
 
@@ -160,7 +169,7 @@ export class DraftService {
       const result = await this.unitOfWork.run(async () => {
         // Only one of two simultaneous calls gets the draft.
         const claimed = await this.repositories.agentDrafts.confirm(
-          ownerId,
+          familyId,
           draft.id,
           now,
           later(now, FINISHED_FOR_MS),
@@ -168,7 +177,7 @@ export class DraftService {
         if (!claimed) return null;
 
         const saved = await this.save(context, claimed);
-        await this.repositories.agentDrafts.setResult(ownerId, draft.id, saved);
+        await this.repositories.agentDrafts.setResult(familyId, draft.id, saved);
         for (const entry of auditEntries(saved)) await this.log(context, 'confirm', entry);
         return saved;
       });
@@ -204,14 +213,14 @@ export class DraftService {
       replacesDraftId: string | undefined;
     },
   ): Promise<DraftDto> {
-    const { ownerId } = context;
+    const { familyId } = context;
     const { agentDrafts } = this.repositories;
-    const described = await this.draftReview.describe(ownerId, content);
-    const replaced = replacesDraftId ? await agentDrafts.findById(ownerId, replacesDraftId) : null;
+    const described = await this.draftReview.describe(familyId, content);
+    const replaced = replacesDraftId ? await agentDrafts.findById(familyId, replacesDraftId) : null;
 
     const draft = await this.unitOfWork.run(async () => {
       if (replaced) await this.cancelDraft(context, replaced);
-      const created = await agentDrafts.create(ownerId, {
+      const created = await agentDrafts.create(familyId, {
         operationType: content.type,
         payload: content.payload,
         missingFields,
@@ -227,14 +236,14 @@ export class DraftService {
   }
 
   private async cancelDraft(context: RequestContext, draft: AgentDraft): Promise<void> {
-    const { ownerId } = context;
+    const { familyId } = context;
     const { agentDrafts } = this.repositories;
     const keepUntil = later(this.clock.now(), FINISHED_FOR_MS);
-    if (await agentDrafts.cancel(ownerId, draft.id, keepUntil)) {
+    if (await agentDrafts.cancel(familyId, draft.id, keepUntil)) {
       await this.log(context, 'cancel', { resourceType: 'agent_draft', resourceId: draft.id });
       return;
     }
-    if ((await agentDrafts.findById(ownerId, draft.id))?.status === 'confirmed') {
+    if ((await agentDrafts.findById(familyId, draft.id))?.status === 'confirmed') {
       throw new DraftError(
         'DRAFT_ALREADY_CONFIRMED',
         'This record is already saved. The user can change or delete it in Toothwallet.',
@@ -297,24 +306,45 @@ export class DraftService {
     };
   }
 
+  private async resolveMember(
+    { familyId }: RequestContext,
+    name: string | undefined,
+    givenId: string | undefined,
+    linkedTo: { familyMemberId: string } | null = null,
+  ): Promise<{ id: string | undefined; missingFields: string[]; warnings: DraftWarning[] }> {
+    let requested = givenId;
+    if (!requested && (name !== undefined || !linkedTo)) {
+      const found = await this.draftReview.findMember(familyId, name);
+      if (typeof found !== 'string') {
+        return { id: undefined, missingFields: ['familyMemberId'], warnings: [found] };
+      }
+      requested = found;
+    }
+    const id = await decideMember(familyId, this.repositories.familyMembers, {
+      requested,
+      linkedTo,
+    });
+    return { id, missingFields: [], warnings: [] };
+  }
+
   private async resolveClinic(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     name: string | undefined,
     clinicId: string | null | undefined,
   ): Promise<{ id: string | undefined; missingFields: string[]; warnings: DraftWarning[] }> {
     if (!name) return { id: clinicId ?? undefined, missingFields: [], warnings: [] };
-    const found = await this.draftReview.findClinic(ownerId, name);
+    const found = await this.draftReview.findClinic(familyId, name);
     return typeof found === 'string'
       ? { id: found, missingFields: [], warnings: [] }
       : { id: undefined, missingFields: ['clinicId'], warnings: [found] };
   }
 
   private async find(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     draftId: string,
     operations?: readonly DraftOperation[],
   ): Promise<AgentDraft> {
-    const draft = await this.repositories.agentDrafts.findById(ownerId, draftId);
+    const draft = await this.repositories.agentDrafts.findById(familyId, draftId);
     if (!draft) {
       throw new DraftError(
         'DRAFT_NOT_FOUND',
@@ -367,12 +397,12 @@ export class DraftService {
   }
 
   private log(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     action: AgentAuditLog['action'],
     entry: AuditEntry,
     operationStatus: AgentAuditLog['operationStatus'] = 'succeeded',
   ): Promise<void> {
-    return this.repositories.agentAuditLogs.append(ownerId, {
+    return this.repositories.agentAuditLogs.append(familyId, {
       action,
       ...entry,
       operationStatus,

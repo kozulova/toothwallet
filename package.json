@@ -21,6 +21,7 @@
     "db:up": "docker compose up --detach --wait && pnpm db:indexes",
     "db:indexes": "pnpm build:server && node packages/database/dist/cli/indexes.js",
     "db:seed": "pnpm build:server && node packages/database/dist/cli/seed.js",
+    "db:migrate": "pnpm build:server && node apps/api/dist/cli/migrate.js",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs --follow mongodb",
     "backup": "pnpm build:server && node apps/api/dist/cli/backup.js",

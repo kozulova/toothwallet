@@ -6,7 +6,7 @@ import { sendProblem } from './problem.js';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * There is no login, so any website open in the same browser could try to call this API.
+ * Any website open in the same browser could try to call this API. This comes before signing in.
  * The Host check stops DNS rebinding. The Origin check stops other sites from sending forms.
  * Tools without an Origin header, such as curl, are allowed.
  */

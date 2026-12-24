@@ -12,13 +12,15 @@ import {
   oneOf,
   optionalReference,
   optionalText,
-  ownerId,
+  familyId,
+  familyMemberId,
   source,
 } from './fields.js';
 
 export const expenseSchema: Schema = new Schema(
   {
-    ownerId,
+    familyId,
+    familyMemberId,
     visitId: optionalReference,
     clinicId: {
       ...optionalReference,
@@ -60,10 +62,12 @@ export const expenseSchema: Schema = new Schema(
 );
 
 // List and date range
-expenseSchema.index({ ownerId: 1, paymentDate: -1, _id: -1 });
+expenseSchema.index({ familyId: 1, paymentDate: -1, _id: -1 });
+// Expenses of a member
+expenseSchema.index({ familyId: 1, familyMemberId: 1, paymentDate: -1, _id: -1 });
 // One currency over time: filter and spending chart
-expenseSchema.index({ ownerId: 1, currency: 1, paymentDate: -1, _id: -1 });
+expenseSchema.index({ familyId: 1, currency: 1, paymentDate: -1, _id: -1 });
 // Expenses of a visit
-expenseSchema.index({ ownerId: 1, visitId: 1 });
+expenseSchema.index({ familyId: 1, visitId: 1 });
 // Expenses of a clinic, and whether a clinic is in use
-expenseSchema.index({ ownerId: 1, clinicId: 1 });
+expenseSchema.index({ familyId: 1, clinicId: 1 });

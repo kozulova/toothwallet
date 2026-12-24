@@ -1,5 +1,7 @@
 import mongoose, { type Connection } from 'mongoose';
 
+import { convertOldRecords } from './old-records.js';
+
 const { EJSON } = mongoose.mongo.BSON;
 
 /**
@@ -23,21 +25,17 @@ export async function readRecords(connection: Connection, names: string[]): Prom
   return records;
 }
 
-/** Replaces the content of all collections. If anything fails, the old records stay. */
-export async function replaceRecords(
-  connection: Connection,
-  names: string[],
-  records: RecordLines,
-): Promise<void> {
+/** Replaces the content of the given collections. If anything fails, the old records stay. */
+export async function replaceRecords(connection: Connection, records: RecordLines): Promise<void> {
   await connection.transaction(async (session) => {
-    for (const name of names) {
+    for (const [name, lines] of Object.entries(records)) {
       const collection = connection.collection(name);
       await collection.deleteMany({}, { session });
       // Not through the models: they would set new timestamps.
-      const documents = (records[name] ?? []).map(
-        (line) => EJSON.parse(line) as Record<string, unknown>,
-      );
+      const documents = lines.map((line) => EJSON.parse(line) as Record<string, unknown>);
       if (documents.length > 0) await collection.insertMany(documents, { session });
     }
+    // An older backup.
+    await convertOldRecords(connection, session);
   });
 }

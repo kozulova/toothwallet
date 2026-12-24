@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,7 +10,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { LocalFileStorage } from '../storage/local-file-storage.js';
 import { backupName, createBackup, restoreBackup } from './backup.js';
 
-const OWNER = '000000000000000000000001';
+const FAMILY = '000000000000000000000001';
+const SESSION_ID = 'b'.repeat(24);
 const NOW = new Date('2026-12-23T12:00:00Z');
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
 
@@ -41,13 +42,15 @@ describe('backup and restore', () => {
     directory = await mkdtemp(join(tmpdir(), 'toothwallet-'));
     folder = join(directory, 'backups', 'one');
     files = new LocalFileStorage(join(directory, 'files'));
-    await database.deleteAllRecords(OWNER);
-    await empty.deleteAllRecords(OWNER);
-    await seedSampleData(database.repositories, OWNER, NOW);
+    await database.deleteAllRecords(FAMILY);
+    await empty.deleteAllRecords(FAMILY);
+    await empty.models.FamilyMember.deleteMany({});
+    const familyMemberId = await database.ownProfile(FAMILY);
+    await seedSampleData(database.repositories, { familyId: FAMILY, familyMemberId }, NOW);
     await new FileService(database.repositories, files).upload(
-      { ownerId: OWNER, source: 'web' } as never,
+      { familyId: FAMILY, source: 'web' },
       { fileName: 'x-ray.png', declaredMimeType: 'image/png', content: PNG },
-      { kind: 'xray' },
+      { kind: 'xray', familyMemberId },
     );
   });
   afterEach(() => rm(directory, { recursive: true }));
@@ -68,10 +71,70 @@ describe('backup and restore', () => {
     expect(new Uint8Array((await newFiles.get(storageKey))!)).toEqual(PNG);
   });
 
+  describe('with someone signed in', () => {
+    beforeEach(async () => {
+      const { id: userId } = await database.repositories.users.create({
+        email: 'ann@example.com',
+        name: 'Ann',
+        avatarUrl: null,
+        identity: { provider: 'google', providerId: '111' },
+      });
+      const family = await database.repositories.families.create({
+        ownerUserId: userId,
+        name: 'Novak',
+      });
+      await database.repositories.familyMembers.create(family.id, {
+        firstName: 'Ann',
+        relationship: 'self',
+      });
+      await database.repositories.sessions.create({
+        id: SESSION_ID,
+        userId,
+        refreshTokenHash: 'a'.repeat(64),
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+    });
+    afterEach(async () => {
+      for (const each of [database, empty]) {
+        await each.models.User.deleteMany({});
+        await each.models.Session.deleteMany({});
+        await each.models.Family.deleteMany({});
+        await each.models.FamilyMember.deleteMany({});
+      }
+    });
+
+    it('saves users but no sessions, and signs everyone out when restoring', async () => {
+      await createBackup(database, files, folder, NOW);
+      const names = await readdir(join(folder, 'records'));
+      expect(names).toEqual(
+        expect.arrayContaining(['users.jsonl', 'families.jsonl', 'family_members.jsonl']),
+      );
+      expect(names).not.toContain('sessions.jsonl');
+
+      await restoreBackup(database, files, folder);
+      expect(await database.repositories.sessions.findById(SESSION_ID)).toBeNull();
+      expect(await database.models.User.countDocuments()).toBe(1);
+      await restoreBackup(empty, files, folder);
+      expect(await empty.readRecords()).toEqual(await database.readRecords());
+    });
+
+    it('keeps the users when a backup is older than sign-in', async () => {
+      await createBackup(database, files, folder, NOW);
+      const path = join(folder, 'backup.json');
+      const manifest = JSON.parse(await readFile(path, 'utf8')) as { records: object };
+      const { users, ...records } = manifest.records as Record<string, number>;
+      expect(users).toBe(1);
+      await writeFile(path, JSON.stringify({ ...manifest, records }));
+
+      await restoreBackup(database, files, folder);
+      expect(await database.models.User.countDocuments()).toBe(1);
+    });
+  });
+
   it('removes records that are not in the backup', async () => {
     await createBackup(database, files, folder, NOW);
     const before = await database.readRecords();
-    await database.repositories.clinics.create(OWNER, { name: 'Added later', source: 'web' });
+    await database.repositories.clinics.create(FAMILY, { name: 'Added later', source: 'web' });
 
     await restoreBackup(database, files, folder);
     expect(await database.readRecords()).toEqual(before);

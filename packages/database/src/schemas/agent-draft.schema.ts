@@ -1,7 +1,7 @@
 import { DRAFT_OPERATIONS, DRAFT_STATUSES } from '@toothwallet/domain';
 import { Schema } from 'mongoose';
 
-import { baseOptions, oneOf, optionalReference, ownerId } from './fields.js';
+import { baseOptions, oneOf, optionalReference, familyId } from './fields.js';
 
 function isPlainObject(value: unknown): boolean {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -18,7 +18,7 @@ const resultSchema = new Schema(
 
 export const agentDraftSchema: Schema = new Schema(
   {
-    ownerId,
+    familyId,
     agentConnectionId: { ...optionalReference, immutable: true },
     operationType: {
       type: String,

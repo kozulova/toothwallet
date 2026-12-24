@@ -1,6 +1,6 @@
 # ADR 0005: Local single-user development mode
 
-**Status:** Proposed · **Date:** 2026-12-22
+**Status:** Replaced by [0006](0006-google-sign-in.md) and [0007](0007-family-management.md) for the API and web app. The MCP server still works this way · **Date:** 2026-12-22
 
 ## Context
 

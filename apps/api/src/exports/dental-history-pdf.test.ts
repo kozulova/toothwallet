@@ -38,6 +38,7 @@ const visit: DentalHistoryExportDto['visits'][number] = {
 };
 const history: DentalHistoryExportDto = {
   product: 'Toothwallet',
+  member: { firstName: 'Ann', lastName: 'Novak' },
   exportedAt: '2026-12-23T12:00:00.000Z',
   period: { from: '2026-01-01', to: null },
   visits: [visit],

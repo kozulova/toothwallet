@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import { CurrencyTotals, MoneyText } from '@/components/money';
 import { useReturnState } from '@/components/route-dialog';
+import { useMemberName } from '@/features/family/use-members';
 import { TreatmentSummary } from '@/features/visits/treatment-summary';
 import { useLabels } from '@/hooks/use-labels';
 
@@ -13,6 +14,11 @@ export function ActivityList({ items }: { items: DashboardDto['recentActivity'] 
   const { t } = useTranslation();
   const labels = useLabels();
   const state = useReturnState();
+  const nameOfMember = useMemberName();
+  const titled = (item: DashboardDto['recentActivity'][number], title: string) =>
+    [nameOfMember(item.type === 'visit' ? item.visit.member : item.expense.member), title]
+      .filter(Boolean)
+      .join(' · ');
 
   return (
     <ul>
@@ -22,7 +28,7 @@ export function ActivityList({ items }: { items: DashboardDto['recentActivity'] 
             key={item.visit.id}
             to={`/visits/${item.visit.id}`}
             date={labels.date(item.date)}
-            title={item.visit.clinic?.name ?? t('clinics.none')}
+            title={titled(item, item.visit.clinic?.name ?? t('clinics.none'))}
             amount={<CurrencyTotals totals={item.visit.totalsByCurrency} />}
           >
             <TreatmentSummary treatments={item.visit.treatments} />
@@ -33,7 +39,7 @@ export function ActivityList({ items }: { items: DashboardDto['recentActivity'] 
             to={`/expenses/${item.expense.id}/edit`}
             state={state}
             date={labels.date(item.date)}
-            title={labels.category(item.expense.category)}
+            title={titled(item, labels.category(item.expense.category))}
             amount={<MoneyText amount={item.expense.amount} currency={item.expense.currency} />}
           >
             {[t('overview.expense'), item.expense.description].filter(Boolean).join(' · ')}

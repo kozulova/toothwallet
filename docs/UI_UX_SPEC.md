@@ -10,6 +10,7 @@ flowchart LR
     Nav --> H["Dental History /history"]
     Nav --> E["Expenses /expenses"]
     Nav --> C["Clinics /clinics"]
+    Nav --> F["Family /family"]
     Nav --> S["Settings /settings"]
     H --> HT["Teeth /history/teeth"]
     H --> HF["Files /history/files"]
@@ -18,6 +19,9 @@ flowchart LR
     V --> VE["Edit visit /visits/:id/edit"]
     E --> EE["Edit expense /expenses/:id/edit"]
     C --> CE["Edit clinic /clinics/:id/edit"]
+    F --> FN["Add member /family/new"]
+    F --> FM["Member details /family/:id"]
+    FM --> FE["Edit member /family/:id/edit"]
     S --> X["Export dialog /settings/export"]
     Add((Add new)) --> VN["/visits/new"]
     Add --> EN["/expenses/new"]
@@ -26,14 +30,14 @@ flowchart LR
 
 | Type | Screens |
 |---|---|
-| Full page | Overview, Dental History, Tooth history, Visit details, Visit form, Expenses, Clinics, Settings |
-| Dialog on desktop, full-screen sheet on mobile, with its own address | Expense form, Clinic form, Export |
+| Full page | Overview, Dental History, Tooth history, Visit details, Visit form, Expenses, Clinics, Family, Member details, Settings |
+| Dialog on desktop, full-screen sheet on mobile, with its own address | Expense form, Clinic form, Member form, Family name, Export |
 
-The visit form is a page because it holds treatments, a tooth chart and files. The expense and clinic forms are short, so the list stays visible behind them. Opening a dialog's address directly shows it over its list.
+The visit form is a page because it holds treatments, a tooth chart and files. The other forms are short, so the list stays visible behind them. Opening a dialog's address directly shows it over its list.
 
-**Teeth** and **Files** are tabs of Dental History rather than main navigation items, which keeps navigation to five entries.
+**Teeth** and **Files** are tabs of Dental History rather than main navigation items, which keeps navigation to six entries, the most that fit on a phone.
 
-There are no sign-in, profile or account screens.
+**Login** (`/login`) is the only screen without navigation: product name, tagline, Google's own "Continue with Google" button and one sentence about what Toothwallet takes from Google. Everyone who is not signed in lands there, and returns to the page they asked for. There is no registration. The account is a section of Settings; the owner's own profile is in Family.
 
 ## 2. Layout
 
@@ -49,7 +53,7 @@ There are no sign-in, profile or account screens.
 │ Dental History   │                                              │
 │ Expenses         │                                              │
 │ Clinics          │                                              │
-│                  │                                              │
+│ Family           │                                              │
 │ Settings         │                                              │
 └──────────────────┴──────────────────────────────────────────────┘
 ```
@@ -68,7 +72,7 @@ The sidebar is 240 px wide and stays in place.
 │ Content, full width                            │
 │                                                │
 ├────────────────────────────────────────────────┤
-│ Overview  History  Expenses  Clinics  Settings │
+│Overview History Expenses Clinics Family Settings│
 └────────────────────────────────────────────────┘
 ```
 
@@ -86,14 +90,14 @@ The sidebar narrows to 72 px with icons and small labels. Content follows the de
 | Element | Mobile | Tablet | Desktop |
 |---|---|---|---|
 | Navigation | Header and bottom bar | Narrow sidebar | Full sidebar |
-| Summary cards | Total spent full width, the other two side by side | Same as desktop | Three in a row; Total spent is twice as wide |
+| Summary cards | The two totals full width, the other two side by side | Two rows of two | Four in a row; the totals are twice as wide |
 | Visit list | Cards, one column | One column | One column |
 | Visit details | One column | One column | Main column and side panel |
 | Expenses | Cards | Table | Table |
-| Clinics | One column | Two columns | Three columns |
+| Clinics, family | One column | Two columns | Three columns |
 | Filters | "Filters" button and sheet | Row | Row |
 | Tooth chart | Four rows of 8 | Two rows of 16 when it fits | Two rows of 16 when it fits |
-| Expense, clinic and export forms | Full-screen sheet | Dialog | Dialog |
+| Expense, clinic, member and export forms | Full-screen sheet | Dialog | Dialog |
 
 Nothing scrolls sideways at 360 px. Long names wrap; long file names are shortened in the middle, keeping the extension.
 
@@ -111,11 +115,18 @@ Overview
 Your dental health, organized in one place.
 [Add dental visit]  [Add expense]  View history
 
-┌─────────────────────────┬────────────┬────────────┐
-│ Total spent             │ Dental     │ Clinics    │
-│ $2,450.00 USD           │ visits     │            │
-│ €320.00 EUR             │ 12 visits  │ 3 clinics  │
-└─────────────────────────┴────────────┴────────────┘
+[Family member v]  [Dates v]
+
+┌────────────────┬────────────────┬───────────┬───────────┐
+│ Total spent    │ Spent in 2026  │ Dental    │ Clinics   │
+│ $2,450.00 USD  │ $850.00 USD    │ visits    │           │
+│ €320.00 EUR    │                │ 12 visits │ 3 clinics │
+└────────────────┴────────────────┴───────────┴───────────┘
+
+Spending by person
+Ann Novak                                  $2,000.00 USD
+Tom Novak                                    $450.00 USD
+                                             €320.00 EUR
 
 Spending over time                    [ USD | EUR ]
 $800 ┤             █
@@ -135,9 +146,12 @@ Recent activity                          View history
 | Part | Details |
 |---|---|
 | Quick actions | "Add dental visit" is the primary button. On mobile the two add buttons share a row and "View history" sits beside "Recent activity" |
-| Total spent | All time, stacked by currency. Opens Expenses |
+| Filters | Family member (only if there are several) and dates. Kept in the address and passed on to Expenses and Dental History |
+| Total spent | All time, stacked by currency. Opens Expenses. With filters: "Total for these filters" |
+| Spent in 2026 | The current year, for the chosen person. Left out while a period is chosen |
+| Spending by person | Only for a family without a chosen person. Everyone in the order of the family, never by amount, each with one line per currency. Archived people only if they have expenses. Opens that person's expenses |
 | Dental visits, Clinics | Singular for one: "1 visit", "1 clinic". Open their pages |
-| Chart | Last 12 months. See SpendingChart in the [design system](DESIGN_SYSTEM.md#spendingchart) |
+| Chart | Last 12 months, or up to 12 months of the chosen period. See SpendingChart in the [design system](DESIGN_SYSTEM.md#spendingchart) |
 | Recent activity | The 8 newest entries. A visit shows date, clinic, treatments, teeth and the totals of its linked expenses. An expense without a visit is its own entry. Linked expenses are not repeated |
 
 A visit opens its details; an expense opens its form. Missing clinic: "No clinic". No treatments: "Visit without treatments". No expense: the amount is left blank, not zero.
@@ -147,7 +161,8 @@ A visit opens its details; an expense opens its form. Missing clinic: "No clinic
 | Situation | Shown |
 |---|---|
 | No visits and no expenses | Welcome only: no cards, chart or activity |
-| Visits but no expenses | Total spent says "No expenses yet". The chart is replaced by "Add an expense to see your spending over time." with a button |
+| Filters without a result | "Nothing is recorded for these filters." |
+| Visits but no expenses | Total spent says "No expenses". The chart is replaced by "Add an expense to see your spending over time." with a button |
 | Expenses but no visits | "0 visits", chart and activity shown |
 | Chosen currency has none in the last 12 months | "No EUR expenses in the last 12 months." The selector stays |
 
@@ -197,9 +212,18 @@ Clinic: SmileClinic ×    Clear all              4 visits
 | Date range | This year, last year, last 12 months, custom | Custom checks that "from" is not after "to" |
 | Clinic | Select | |
 | Treatment type | Select | |
-| Tooth | Select grouped by quadrant, with names | Combined with a treatment type, both must be true of the same treatment |
+| Tooth | Select grouped by quadrant, with names. Baby teeth last | Combined with a treatment type, both must be true of the same treatment |
 
 Filters apply immediately on desktop and with "Show results" in the mobile sheet. No results: "No visits match these filters." with "Clear filters". No visits at all: "Your timeline starts with your first visit." with "Add visit".
+
+**Family members.** While there is only one person, no screen mentions members. As soon as there is a second one, active or archived:
+
+- Lists, visit details and recent activity name the person, with "(archived)" if needed.
+- Visits, expenses and files have the filter "Family member". The tabs of Dental History keep it.
+- Teeth, tooth history and export always show exactly one person, at first the owner.
+- Forms ask for the family member and choose nobody silently. An expense of a visit shows "Tom Novak (from the visit)" instead.
+- Changing the person of a visit says that its expenses and files move along.
+- On a visit of an archived person, adding is not offered, and a sentence says why.
 
 ### Teeth
 
@@ -400,6 +424,24 @@ Receipt (optional)
 
 Empty: "Add the clinics you visit to link them to visits and expenses." with "Add clinic".
 
+### Family
+
+**Purpose:** keep the people whose dental records you look after.
+**Title:** "Family". **Subtitle:** the family name.
+
+| Section | Content |
+|---|---|
+| You | The owner's own profile, marked "Account owner" |
+| Family members | Everyone else, in the order they were added. Each with initials, name, relationship and age |
+| Archived | Only if there are any: name, relationship and "Restore" |
+
+- Actions: "Rename family" and "Add family member". The menu of a person offers "Edit family member" and "Archive". The owner's offers only "Edit your profile".
+- **Member details:** name, relationship, date of birth with age, and the same actions. "Records" links to this person's visits, teeth, files, expenses and export.
+- **Member form:** First name, Last name (optional), Relationship (Spouse, Child, Other), Date of birth (optional). The owner's form has no relationship.
+- There are no pictures. Initials are decorative, because the name stands next to them.
+- Archiving asks first and says that nothing is deleted. Restoring does not ask.
+- Empty: "Add your spouse, children or anyone else whose dental records you look after. They do not need an account."
+
 ## 9. Settings
 
 **Purpose:** adjust display and export data.
@@ -407,6 +449,7 @@ Empty: "Add the clinics you visit to link them to visits and expenses." with "Ad
 
 | Setting | Control | Default |
 |---|---|---|
+| Account | Name, email address, "Sign out" without a question | |
 | Preferred display currency | Searchable select | USD |
 | Date format | Radio group with examples | 21 Dec 2026 |
 | Theme | Light, dark, device setting | Device setting |
@@ -415,7 +458,7 @@ Empty: "Add the clinics you visit to link them to visits and expenses." with "Ad
 
 Text below the currency: "Shown first and used for new expenses. Your saved expenses keep their own currency. Nothing is converted."
 
-These three settings are stored in this browser, not in the database. They contain no dental data. If the browser clears them, the defaults return.
+Currency, date format and theme are stored in this browser, not in the database. They contain no dental data. If the browser clears them, the defaults return.
 
 **Export dialog:** period, "Include expenses" (on), "Include notes" (off), format (PDF or JSON), "Name on the document (optional)" with "Not stored." for PDF, and "Create PDF" or "Create JSON file".
 
@@ -486,4 +529,4 @@ Target: WCAG 2.2 AA.
 3. No screen shows a sum or ranking across currencies.
 4. Each screen has working loading, error, empty and no-results states where they apply.
 5. Changing the preferred currency changes no stored expense and no amount.
-6. The tooth chart shows 32 teeth in the documented order in both layouts.
+6. The tooth chart shows 32 permanent or 20 baby teeth in the documented order in both layouts.

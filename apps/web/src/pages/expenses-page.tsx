@@ -21,15 +21,19 @@ import { useClinics } from '@/features/clinics/api';
 import { useExpenses, useExpenseSummary } from '@/features/expenses/api';
 import { CurrencySwitch } from '@/features/expenses/currency-switch';
 import { ExpenseList } from '@/features/expenses/expense-list';
+import { MemberFilter } from '@/features/family/member-select';
+import { memberName } from '@/features/family/use-member-labels';
+import { useEveryone } from '@/features/family/use-members';
 import { useFilters } from '@/hooks/use-filters';
 import { useLabels } from '@/hooks/use-labels';
 
-const FILTERS = ['from', 'to', 'currency', 'category', 'clinicId', 'linked'] as const;
+const FILTERS = ['memberId', 'from', 'to', 'currency', 'category', 'clinicId', 'linked'] as const;
 
 export function Component() {
   const { t } = useTranslation();
   const labels = useLabels();
   const state = useReturnState();
+  const { everyone } = useEveryone();
   const { filters, setFilters, clearFilters, isFiltered } = useFilters(FILTERS);
   const expenses = useExpenses(filters);
   const summary = useExpenseSummary(filters);
@@ -38,7 +42,14 @@ export function Component() {
   const rangeLabel = useDateRangeLabel()(filters);
   const category = EXPENSE_CATEGORIES.find((name) => name === filters.category);
 
+  const member = everyone.find(({ id }) => id === filters.memberId);
+
   const active: ActiveFilter[] = [
+    {
+      key: 'memberId',
+      label: filters.memberId && (member ? memberName(member) : t('family.member')),
+      onRemove: () => setFilters({ memberId: undefined }),
+    },
     {
       key: 'dates',
       label: rangeLabel,
@@ -86,6 +97,10 @@ export function Component() {
             <Summary summary={summary.data} isFiltered={isFiltered} />
           )}
           <FilterBar active={active} onClear={clearFilters}>
+            <MemberFilter
+              value={filters.memberId}
+              onValueChange={(memberId) => setFilters({ memberId })}
+            />
             <DateRangeFilter from={filters.from} to={filters.to} onRangeChange={setFilters} />
             <FilterSelect
               label={t('expenses.currency')}

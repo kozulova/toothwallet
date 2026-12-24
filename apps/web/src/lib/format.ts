@@ -88,6 +88,13 @@ export const formatShortMonth = (month: string): string =>
 /** Today on this device. */
 export const today = (): string => localDate(new Date());
 
+/** Full years between two calendar dates. */
+export function ageOn(date: string, dateOfBirth: string): number {
+  const years = Number(date.slice(0, 4)) - Number(dateOfBirth.slice(0, 4));
+  const hadBirthday = date.slice(5) >= dateOfBirth.slice(5);
+  return hadBirthday ? years : years - 1;
+}
+
 /** The calendar date of a moment, on this device. */
 export const localDay = (timestamp: string): string => localDate(new Date(timestamp));
 

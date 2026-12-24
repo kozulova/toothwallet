@@ -9,7 +9,7 @@ import {
 import { DomainError, fileTooLarge } from '@toothwallet/domain';
 import type { Request, Response } from 'express';
 
-import { sendProblem } from './problem.js';
+import { ForbiddenOriginError, sendProblem } from './problem.js';
 
 /** Turns every error into a documented problem response. */
 @Catch()
@@ -34,8 +34,16 @@ export class ProblemFilter implements ExceptionFilter {
       sendProblem(response, exception.code, exception.message, exception.fieldErrors);
       return;
     }
+    if (exception instanceof ForbiddenOriginError) {
+      sendProblem(response, 'FORBIDDEN_ORIGIN', exception.message);
+      return;
+    }
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
+      if (status === 429) {
+        sendProblem(response, 'TOO_MANY_REQUESTS', 'Wait a minute and try again.');
+        return;
+      }
       if (status === 404) {
         sendProblem(response, 'NOT_FOUND', 'The requested address does not exist.');
         return;

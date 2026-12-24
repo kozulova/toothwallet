@@ -1,5 +1,10 @@
 import { toothName } from '@toothwallet/domain';
-import type { ToothHistoryDto, ToothHistoryQuery, ToothOverviewDto } from '@toothwallet/shared';
+import type {
+  ToothHistoryDto,
+  ToothHistoryQuery,
+  ToothOverviewDto,
+  ToothOverviewQuery,
+} from '@toothwallet/shared';
 
 import type { RequestContext } from '../context.js';
 import type { Repositories } from '../repositories.js';
@@ -11,20 +16,23 @@ export class ToothService {
     private readonly views: RecordViews,
   ) {}
 
-  /** Only teeth with recorded treatments. */
-  async overview({ ownerId }: RequestContext): Promise<ToothOverviewDto> {
-    const teeth = await this.repositories.visits.toothUsage(ownerId);
+  /** Only teeth of one person with recorded treatments. */
+  async overview(
+    { familyId }: RequestContext,
+    { memberId }: ToothOverviewQuery,
+  ): Promise<ToothOverviewDto> {
+    const teeth = await this.repositories.visits.toothUsage(familyId, memberId);
     return { items: teeth.map((tooth) => ({ ...tooth, name: toothName(tooth.toothNumber) })) };
   }
 
   /** Visits that involved a tooth, with only the treatments of that tooth. Says nothing about cost. */
   async history(
-    { ownerId }: RequestContext,
+    { familyId }: RequestContext,
     toothNumber: number,
-    page: ToothHistoryQuery,
+    { memberId, ...page }: ToothHistoryQuery,
   ): Promise<ToothHistoryDto> {
-    const visits = await this.repositories.visits.list(ownerId, { toothNumber }, page);
-    const clinics = await this.views.clinicsById(ownerId, visits.items);
+    const visits = await this.repositories.visits.list(familyId, { memberId, toothNumber }, page);
+    const clinics = await this.views.clinicsById(familyId, visits.items);
 
     return {
       toothNumber,

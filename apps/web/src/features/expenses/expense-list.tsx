@@ -9,6 +9,7 @@ import { ItemMenu } from '@/components/list-parts';
 import { MoneyText } from '@/components/money';
 import { useReturnState } from '@/components/route-dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useEveryone, useMemberName } from '@/features/family/use-members';
 import { useLabels } from '@/hooks/use-labels';
 import { formatMoney } from '@/lib/format';
 
@@ -47,6 +48,8 @@ function ExpenseTable({
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
+  const nameOfMember = useMemberName();
+  const { isShared } = useEveryone();
   const heading = 'py-2 pr-4 font-medium text-muted-foreground';
 
   return (
@@ -57,6 +60,11 @@ function ExpenseTable({
           <th scope="col" className={heading}>
             {t('fields.date')}
           </th>
+          {isShared && (
+            <th scope="col" className={heading}>
+              {t('family.member')}
+            </th>
+          )}
           <th scope="col" className={heading}>
             {t('expenses.category')}
           </th>
@@ -81,6 +89,9 @@ function ExpenseTable({
         {expenses.map((expense) => (
           <tr key={expense.id} className="relative border-b border-border hover:bg-card">
             <td className="py-3 pr-4 whitespace-nowrap">{labels.date(expense.paymentDate)}</td>
+            {isShared && (
+              <td className="max-w-40 py-3 pr-4 wrap-anywhere">{nameOfMember(expense.member)}</td>
+            )}
             <td className="py-3 pr-4">
               <EditLink expense={expense} />
             </td>
@@ -104,6 +115,7 @@ function ExpenseTable({
 
 function ExpenseCard({ expense, onDelete }: ItemProps) {
   const labels = useLabels();
+  const nameOfMember = useMemberName();
 
   return (
     <article className="relative rounded-lg bg-card p-4 pr-2 hover:bg-accent">
@@ -118,8 +130,9 @@ function ExpenseCard({ expense, onDelete }: ItemProps) {
       {expense.description && <p className="text-sm wrap-anywhere">{expense.description}</p>}
       <div className="flex items-end justify-between gap-2">
         <p className="pb-2 text-sm text-muted-foreground">
-          {labels.date(expense.paymentDate)}
-          {expense.clinic && ` · ${expense.clinic.name}`}
+          {[labels.date(expense.paymentDate), nameOfMember(expense.member), expense.clinic?.name]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
         <div className="relative z-1">
           <ExpenseMenu expense={expense} onDelete={onDelete} />

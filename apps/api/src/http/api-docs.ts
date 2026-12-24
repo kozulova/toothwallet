@@ -5,11 +5,15 @@ import * as z from 'zod';
 
 const PROBLEMS = {
   400: 'Invalid input',
+  401: 'Not signed in, or signing in did not work',
+  403: 'The Origin is missing or not allowed',
   404: 'The record does not exist',
-  409: 'The record is in use',
+  409: 'It conflicts with other data, for example a clinic that is in use',
   413: 'The file is too large',
   415: 'The file type is not supported',
   422: 'A linked record does not exist',
+  429: 'Too many requests',
+  503: 'Another service cannot be reached',
 } as const;
 
 interface Documentation {

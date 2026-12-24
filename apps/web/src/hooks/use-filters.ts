@@ -9,8 +9,9 @@ export function useFilters<Name extends string>(names: readonly Name[]) {
 
   function setFilters(changes: Partial<Record<Name, string | undefined>>): void {
     setParameters(
-      (previous) => {
-        const next = new URLSearchParams(previous);
+      () => {
+        // The address itself, because the last change may not have been rendered yet.
+        const next = new URLSearchParams(window.location.search);
         for (const [name, value] of Object.entries<string | undefined>(changes)) {
           if (value) next.set(name, value);
           else next.delete(name);

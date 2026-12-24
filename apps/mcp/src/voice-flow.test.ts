@@ -15,7 +15,7 @@ import { INSTRUCTIONS } from './instructions.js';
 // An agent is not needed here: the documented conversations contain the calls that a good agent
 // makes. Replaying them proves that the documentation and the server agree.
 
-const OWNER = '000000000000000000000001';
+const FAMILY = '000000000000000000000001';
 const SERVER = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
@@ -94,7 +94,8 @@ describe('voice workflow', () => {
     database = new Database({ uri });
     await database.open();
     await database.syncIndexes();
-    await database.repositories.clinics.create(OWNER, { name: 'SmileClinic', source: 'web' });
+    await database.ownProfile(FAMILY);
+    await database.repositories.clinics.create(FAMILY, { name: 'SmileClinic', source: 'web' });
 
     client = new Client(
       { name: 'toothwallet-test', version: '1.0.0' },
@@ -138,14 +139,20 @@ describe('voice workflow', () => {
   const conversations = readConversations();
 
   it('has a conversation for every documented scenario', () => {
-    expect(conversations.map(({ title }) => title[0])).toEqual([...'ABCDEFGHI']);
+    expect(conversations.map(({ title }) => title[0])).toEqual([...'ABCDEFGHIJ']);
     const documentedCalls = read('docs/VOICE_AGENT_FLOW.md').match(/^\*\*Call\*\*/gm) ?? [];
     const replayedCalls = conversations.flatMap(({ steps }) => steps);
     expect(replayedCalls).toHaveLength(documentedCalls.length);
     expect(replayedCalls.length).toBeGreaterThan(20);
   });
 
-  it.each(conversations)('conversation $title', async ({ steps }) => {
+  it.each(conversations)('conversation $title', async ({ title, steps }) => {
+    if (title.startsWith('J')) {
+      await database.repositories.familyMembers.create(FAMILY, {
+        firstName: 'Tom',
+        relationship: 'child',
+      });
+    }
     for (const [index, { tool, input, result }] of steps.entries()) {
       const before = await savedRecords();
       const asked = questions;

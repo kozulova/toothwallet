@@ -17,6 +17,8 @@ import {
   fails,
   idSchema,
   isOrderedRange,
+  memberFilterSchema,
+  memberReferenceSchema,
   optionalText,
   ORDERED_RANGE_ERROR,
   pageOf,
@@ -50,6 +52,7 @@ const DESCRIPTION_ERROR = {
 };
 
 const visitFields = z.strictObject({
+  familyMemberId: idSchema.describe('The family member who was treated'),
   visitDate: calendarDateSchema,
   clinicId: idSchema.nullable().optional(),
   dentist: z
@@ -70,6 +73,9 @@ export const createVisitSchema = visitFields;
 export type CreateVisitInput = z.output<typeof createVisitSchema>;
 
 export const updateVisitSchema = visitFields.partial().extend({
+  familyMemberId: idSchema
+    .optional()
+    .describe('Moves the visit with its expenses and files to this family member'),
   treatments: z
     .array(
       treatmentFields
@@ -84,6 +90,7 @@ export type UpdateVisitInput = z.output<typeof updateVisitSchema>;
 
 export const listVisitsQuerySchema = z
   .strictObject({
+    memberId: memberFilterSchema,
     ...dateRangeFields,
     clinicId: idSchema.optional(),
     treatmentType: z.enum(TREATMENT_TYPES).optional(),
@@ -109,6 +116,7 @@ export type TreatmentDto = z.infer<typeof treatmentSchema>;
 
 export const visitSchema = z.object({
   id: idSchema,
+  member: memberReferenceSchema,
   visitDate: calendarDateSchema,
   clinic: clinicReferenceSchema.nullable(),
   dentist: dentistSchema.nullable(),
@@ -160,7 +168,16 @@ export const toothOverviewSchema = z.object({
 });
 export type ToothOverviewDto = z.infer<typeof toothOverviewSchema>;
 
-export const toothHistoryQuerySchema = z.strictObject(pageQueryFields);
+/** Teeth of different people are never mixed. */
+const toothMemberId = idSchema.describe('The family member, who may be archived');
+
+export const toothOverviewQuerySchema = z.strictObject({ memberId: toothMemberId });
+export type ToothOverviewQuery = z.output<typeof toothOverviewQuerySchema>;
+
+export const toothHistoryQuerySchema = z.strictObject({
+  memberId: toothMemberId,
+  ...pageQueryFields,
+});
 export type ToothHistoryQuery = z.output<typeof toothHistoryQuerySchema>;
 
 export const toothHistorySchema = pageOf(

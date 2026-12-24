@@ -20,8 +20,8 @@ export function createServer(services: Services, env: McpEnv, logger: Logger): M
       requestState: { verify: (state, context) => questionState.verify(state, context) },
     },
   );
-  // There is one local user (ADR 0005). Tools never accept an owner.
-  const context: RequestContext = { ownerId: env.LOCAL_OWNER_ID, source: 'mcp' };
+  // The configured family (ADR 0007). Tools never accept another one.
+  const context: RequestContext = { familyId: env.LOCAL_OWNER_ID, source: 'mcp' };
   const tools = new ToolRegistry(
     server,
     logger,

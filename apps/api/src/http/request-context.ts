@@ -1,22 +1,40 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { RequestContext } from '@toothwallet/application';
-import type { ApiEnv } from '@toothwallet/config';
-import type { NextFunction, Request, Response } from 'express';
+import type { Request } from 'express';
 
-const contexts = new WeakMap<Request, RequestContext>();
-
-/**
- * Says who each request is for. There is one local user, so it is always the same owner. With
- * authentication, this is the only place in the API that changes (ADR 0005).
- */
-export function requestContext(env: Pick<ApiEnv, 'LOCAL_OWNER_ID'>) {
-  return (request: Request, _: Response, next: NextFunction): void => {
-    contexts.set(request, { ownerId: env.LOCAL_OWNER_ID, source: 'web' });
-    next();
-  };
+interface SignedIn {
+  userId: string;
+  familyId: string;
 }
 
-/** Injects the RequestContext into a controller method. */
-export const Context = createParamDecorator((_: unknown, host: ExecutionContext) =>
-  contexts.get(host.switchToHttp().getRequest<Request>()),
+const signedIn = new WeakMap<Request, SignedIn>();
+
+/** Called only by the AccessTokenGuard. Nothing else decides who a request is for. */
+export function rememberSignedIn(request: Request, values: SignedIn): void {
+  signedIn.set(request, values);
+}
+
+function current(host: ExecutionContext): SignedIn {
+  const values = signedIn.get(host.switchToHttp().getRequest<Request>());
+  if (!values) throw new Error('A public endpoint cannot ask who is signed in.');
+  return values;
+}
+
+/**
+ * Injects the RequestContext into a controller method. The family owns the records, so its ID is
+ * their `familyId`.
+ */
+export const Context = createParamDecorator(
+  (_: unknown, host: ExecutionContext): RequestContext => ({
+    familyId: current(host).familyId,
+    source: 'web',
+  }),
+);
+
+export const CurrentUserId = createParamDecorator(
+  (_: unknown, host: ExecutionContext) => current(host).userId,
+);
+
+export const CurrentFamilyId = createParamDecorator(
+  (_: unknown, host: ExecutionContext) => current(host).familyId,
 );

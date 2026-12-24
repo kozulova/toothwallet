@@ -27,6 +27,11 @@
       "shortTitle": "Clinics",
       "subtitle": ""
     },
+    "family": {
+      "title": "Family",
+      "shortTitle": "Family",
+      "subtitle": ""
+    },
     "settings": {
       "title": "Settings",
       "shortTitle": "Settings",
@@ -36,6 +41,25 @@
   "notFound": {
     "title": "Page not found",
     "backToOverview": "Go to Overview"
+  },
+  "auth": {
+    "title": "Sign in",
+    "account": "Account",
+    "signingIn": "Signing in…",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…",
+    "signOutFailed": "You are still signed in, because Toothwallet can't reach its server. Try again.",
+    "privacy": "Toothwallet takes only your name, email address and picture from Google. Family members do not need an account.",
+    "unavailable": "Toothwallet can't reach its server",
+    "unavailableHelp": "Check that it is running. This page continues by itself.",
+    "problems": {
+      "ACCOUNT_CONFLICT": "This Google account can't be used here.",
+      "GOOGLE_UNAVAILABLE": "Google can't be reached at the moment. Check your internet connection and try again.",
+      "TOO_MANY_REQUESTS": "Too many attempts. Wait a minute and try again.",
+      "SERVER_UNAVAILABLE": "Toothwallet can't reach its server. Check that it is running, then try again.",
+      "NO_GOOGLE": "The Google button could not be loaded. Check your internet connection or ad blocker.",
+      "FAILED": "Signing in did not work. Try again."
+    }
   },
   "connection": {
     "apiDown": "Toothwallet can't reach its local server. Check that it is running.",
@@ -55,6 +79,7 @@
     "addVisit": "Add dental visit",
     "addExpense": "Add expense",
     "addClinic": "Add clinic",
+    "addMember": "Add family member",
     "cancel": "Cancel",
     "close": "Close",
     "delete": "Delete",
@@ -120,6 +145,20 @@
       "REQUIRED": "Enter a name.",
       "TOO_LONG": "Use 120 characters or fewer."
     },
+    "firstName": {
+      "REQUIRED": "Enter a first name.",
+      "TOO_LONG": "Use 120 characters or fewer."
+    },
+    "lastName": {
+      "TOO_LONG": "Use 120 characters or fewer."
+    },
+    "relationship": {
+      "REQUIRED": "Choose a relationship.",
+      "INVALID_VALUE": "Choose a relationship."
+    },
+    "dateOfBirth": {
+      "INVALID_FORMAT": "Enter a date from 1900 onwards."
+    },
     "address": {
       "TOO_LONG": "Use 300 characters or fewer."
     },
@@ -136,6 +175,10 @@
       "TOO_MANY_DECIMALS_zero": "{{currency}} amounts can't have decimals.",
       "TOO_MANY_DECIMALS_one": "{{currency}} amounts can have up to {{count}} decimal.",
       "TOO_MANY_DECIMALS_other": "{{currency}} amounts can have up to {{count}} decimals."
+    },
+    "familyMemberId": {
+      "REQUIRED": "Choose a family member.",
+      "INVALID_VALUE": "This person is archived or no longer in your family."
     }
   },
   "filters": {
@@ -188,6 +231,7 @@
     "count_one": "{{count}} file",
     "count_other": "{{count}} files",
     "fromExpense": "From expense",
+    "loadFailed": "{{name}} could not be loaded.",
     "receipt": "Receipt",
     "choose": "Choose files",
     "help": "Or drop them here. PDF, JPEG, PNG or WebP, up to 20 MB each.",
@@ -252,7 +296,11 @@
     "welcomeTitle": "Welcome to Toothwallet",
     "welcome": "Keep your dental visits, treatments and costs in one place. Start with your latest visit. You can fill in older ones any time.",
     "firstVisit": "Add first visit",
-    "firstExpense": "Add first expense"
+    "firstExpense": "Add first expense",
+    "noSpendingInPeriod": "No {{currency}} expenses in this period.",
+    "spentInYear": "Spent in {{year}}",
+    "byMember": "Spending by person",
+    "nothing": "Nothing is recorded for these filters."
   },
   "history": {
     "views": "Dental History views",
@@ -284,7 +332,13 @@
       "upperLeft": "Upper left",
       "lowerRight": "Lower right",
       "lowerLeft": "Lower left"
-    }
+    },
+    "kind": "Kind of teeth",
+    "kinds": {
+      "permanent": "Permanent teeth",
+      "primary": "Baby teeth"
+    },
+    "babySide": "Baby teeth, {{side}}"
   },
   "visits": {
     "count_one": "{{count}} visit",
@@ -379,6 +433,51 @@
     "inUseTitle": "{{name}} can't be deleted",
     "inUse": "It is used by {{uses}}."
   },
+  "family": {
+    "you": "You",
+    "members": "Family members",
+    "member": "Family member",
+    "name": "Family name",
+    "rename": "Rename family",
+    "saveName": "Save name",
+    "renamed": "Family renamed",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "relationship": "Relationship",
+    "dateOfBirth": "Date of birth",
+    "noDateOfBirth": "Not recorded",
+    "relationships": {
+      "self": "Account owner",
+      "spouse": "Spouse",
+      "child": "Child",
+      "other": "Other"
+    },
+    "age_zero": "Under 1 year old",
+    "age_one": "{{count}} year old",
+    "age_other": "{{count}} years old",
+    "edit": "Edit family member",
+    "editOwn": "Edit your profile",
+    "save": "Save profile",
+    "added": "{{name}} added",
+    "saved": "Profile saved",
+    "archive": "Archive",
+    "archiveTitle": "Archive {{name}}?",
+    "archiveHelp": "Nothing is deleted. You can restore this person at any time.",
+    "archived": "{{name}} archived",
+    "archivedTitle": "Archived",
+    "archivedHelp": "Hidden from your family, but not deleted.",
+    "restore": "Restore",
+    "restoreNamed": "Restore {{name}}",
+    "restored": "{{name}} restored",
+    "missing": "This person is no longer in your family, or is archived.",
+    "backToFamily": "Back to Family",
+    "empty": "Add your spouse, children or anyone else whose dental records you look after. They do not need an account.",
+    "nameArchived": "{{name}} (archived)",
+    "memberOfVisit": "{{name}} (from the visit)",
+    "movesAlong": "The expenses and files of this visit move along.",
+    "records": "Records",
+    "archivedNote": "{{name}} is archived, so nothing new can be added. You can restore this person in Family."
+  },
   "settings": {
     "currency": "Preferred display currency",
     "currencyHelp": "Shown first and used for new expenses. Your saved expenses keep their own currency. Nothing is converted.",
@@ -413,7 +512,7 @@
       "json": "JSON, for other software"
     },
     "name": "Name on the document",
-    "nameNote": "Not stored.",
+    "nameNote": "Replaces the name of the family member. Not stored.",
     "creating": "Creating…"
   }
 }

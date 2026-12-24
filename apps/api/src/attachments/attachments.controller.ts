@@ -90,7 +90,7 @@ export class AttachmentsController {
     response: attachmentSchema,
     upload: uploadAttachmentSchema,
     status: 201,
-    problems: [400, 413, 415, 422],
+    problems: [400, 409, 413, 415, 422],
   })
   upload(
     @Context() context: RequestContext,
@@ -136,7 +136,7 @@ export class AttachmentsController {
     summary: 'Change the kind of a file or what it is linked to',
     response: attachmentSchema,
     body: updateAttachmentSchema,
-    problems: [400, 404, 422],
+    problems: [400, 404, 409, 422],
   })
   update(
     @Context() context: RequestContext,

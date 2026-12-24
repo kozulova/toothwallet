@@ -150,6 +150,7 @@ function describePreview(preview: DraftPreview): string[] {
   switch (preview.type) {
     case 'visit':
       return [
+        preview.member ? `For ${preview.member.name}.` : '',
         `Visit on ${preview.visitDate}.`,
         preview.clinic
           ? `Clinic: ${preview.clinic.name}${preview.clinic.isNew ? ' (will be created)' : ''}.`
@@ -165,6 +166,7 @@ function describePreview(preview: DraftPreview): string[] {
       ].filter(Boolean);
     case 'expense':
       return [
+        preview.member ? `For ${preview.member.name}.` : '',
         `Expense: ${describeExpense(preview)}.`,
         preview.visit ? `Belongs to the visit on ${preview.visit.visitDate}.` : '',
         preview.clinic ? `Clinic: ${preview.clinic.name}.` : '',

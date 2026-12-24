@@ -19,14 +19,15 @@ const TITLE = 'Dental history';
 const LABEL_WIDTH = 90;
 const MUTED = { color: COLORS.muted };
 
-/** Prints an exported dental history. `name` appears only on this document. */
+/** Prints an exported dental history. `name` replaces the name of the member. */
 export async function renderDentalHistory(
   history: DentalHistoryExportDto,
   { name }: { name?: string | undefined } = {},
 ): Promise<Buffer> {
   const page = new PdfPage(TITLE);
 
-  printTitle(page, history, name);
+  const { firstName, lastName } = history.member;
+  printTitle(page, history, name || [firstName, lastName].filter(Boolean).join(' '));
   printVisits(page, history.visits);
   printTeeth(page, history.teeth);
   printExpenses(page, history);
@@ -39,11 +40,11 @@ export async function renderDentalHistory(
   ]);
 }
 
-function printTitle(page: PdfPage, history: DentalHistoryExportDto, name?: string): void {
+function printTitle(page: PdfPage, history: DentalHistoryExportDto, name: string): void {
   page.text(PRODUCT.name, { bold: true, color: COLORS.primary });
   page.space(4);
   page.text(TITLE, { size: 24, bold: true });
-  if (name) page.text(name, { size: 13 });
+  page.text(name, { size: 13 });
   page.space(8);
 
   const contents = [

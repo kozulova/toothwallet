@@ -19,7 +19,3 @@ export const useUpdateFile = (id: string) =>
 
 export const useDeleteFile = () =>
   useRecordMutation(({ id }: AttachmentDto) => api.delete(`/attachments/${id}`));
-
-/** Where the browser opens or downloads a file. Only this app can use the address. */
-export const fileUrl = (id: string, { download = false } = {}): string =>
-  api.url(`/attachments/${id}/content`, { download: download || undefined });

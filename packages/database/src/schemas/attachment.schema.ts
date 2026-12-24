@@ -1,12 +1,20 @@
 import { ATTACHMENT_KINDS, ATTACHMENT_MIME_TYPES, MAX_LENGTH } from '@toothwallet/domain';
 import { Schema } from 'mongoose';
 
-import { baseOptions, oneOf, optionalReference, ownerId, requiredText } from './fields.js';
+import {
+  baseOptions,
+  oneOf,
+  optionalReference,
+  familyId,
+  familyMemberId,
+  requiredText,
+} from './fields.js';
 
 /** Describes a file. The file itself is never stored in MongoDB. */
 export const attachmentSchema: Schema = new Schema(
   {
-    ownerId,
+    familyId,
+    familyMemberId,
     kind: { type: String, enum: oneOf(ATTACHMENT_KINDS), required: true },
     visitId: optionalReference,
     expenseId: {
@@ -36,9 +44,11 @@ export const attachmentSchema: Schema = new Schema(
 );
 
 // All files
-attachmentSchema.index({ ownerId: 1, createdAt: -1, _id: -1 });
+attachmentSchema.index({ familyId: 1, createdAt: -1, _id: -1 });
+// Files of a member
+attachmentSchema.index({ familyId: 1, familyMemberId: 1, createdAt: -1, _id: -1 });
 // Files of a visit or an expense
-attachmentSchema.index({ ownerId: 1, visitId: 1 });
-attachmentSchema.index({ ownerId: 1, expenseId: 1 });
+attachmentSchema.index({ familyId: 1, visitId: 1 });
+attachmentSchema.index({ familyId: 1, expenseId: 1 });
 // Two records must never point at the same file
 attachmentSchema.index({ storageKey: 1 }, { unique: true });

@@ -8,6 +8,8 @@ import {
   toothHistorySchema,
   toothNumberParameterSchema,
   type ToothOverviewDto,
+  type ToothOverviewQuery,
+  toothOverviewQuerySchema,
   toothOverviewSchema,
 } from '@toothwallet/shared';
 
@@ -20,14 +22,22 @@ export class TeethController {
   constructor(@Inject(ToothService) private readonly teeth: ToothService) {}
 
   @Get()
-  @Documented({ summary: 'List teeth with recorded treatments', response: toothOverviewSchema })
-  overview(@Context() context: RequestContext): Promise<ToothOverviewDto> {
-    return this.teeth.overview(context);
+  @Documented({
+    summary: 'List the treated teeth of one family member',
+    response: toothOverviewSchema,
+    query: toothOverviewQuerySchema,
+    problems: [400],
+  })
+  overview(
+    @Context() context: RequestContext,
+    @Query({ schema: toothOverviewQuerySchema }) query: ToothOverviewQuery,
+  ): Promise<ToothOverviewDto> {
+    return this.teeth.overview(context, query);
   }
 
   @Get(':toothNumber/history')
   @Documented({
-    summary: 'List the treatments of one tooth, newest first',
+    summary: 'List the treatments of one tooth of one family member, newest first',
     response: toothHistorySchema,
     query: toothHistoryQuerySchema,
     problems: [400],

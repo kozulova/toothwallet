@@ -1,11 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { dashboardSchema } from '@toothwallet/shared';
 
-import { api } from '@/lib/api-client';
+import { api, type QueryParameters } from '@/lib/api-client';
 
-export function useDashboard() {
+export function useDashboard(filters: QueryParameters) {
   return useQuery({
-    queryKey: ['dashboard'],
-    queryFn: ({ signal }) => api.get('/dashboard', dashboardSchema, {}, signal),
+    queryKey: ['dashboard', filters],
+    queryFn: ({ signal }) => api.get('/dashboard', dashboardSchema, filters, signal),
+    placeholderData: keepPreviousData,
   });
 }

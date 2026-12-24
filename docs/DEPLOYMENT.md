@@ -1,6 +1,6 @@
 # Toothwallet: Running and Deployment
 
-> **Toothwallet is not deployed anywhere, and must not be put on the internet yet.** It has no login, so everyone with the address could read and change the records. This document prepares for a later deployment and says what is missing.
+> **Toothwallet is not deployed anywhere, and must not be put on the internet yet.** Records need a sign-in, but anyone with a Google account may sign in, there is no HTTPS, and nothing is encrypted. This document prepares for a later deployment and says what is missing.
 
 ## 1. Status
 
@@ -9,7 +9,7 @@
 | **Implemented and tested** | Local setup with Docker Compose; replica set; sample data; backup and restore |
 | **Implemented, not yet run on GitHub** | The lint workflow |
 | **Evaluated only** | Vercel, Render, Railway, MongoDB Atlas, Cloudflare R2 (section 4) |
-| **Not implemented** | Login, file storage in R2, a hosted configuration, any deployment (section 5) |
+| **Not implemented** | File storage in R2, a hosted configuration, any deployment (section 5) |
 
 Local testing replaced the official `mongo:8.3` image with one made from the same MongoDB version, because the test computer could not download images. The official image is used for the first time on your computer.
 
@@ -51,11 +51,11 @@ The API used about 370 MB after 40 PDF exports in a row, so 512 MB is enough for
 
 ### Recommendation
 
-**Now: keep it on your own computer. $0.** It is the only option that is safe without a login.
+**Now: keep it on your own computer. $0.** It is the only option that is safe in the current state.
 
 **To use it from your phone** without publishing it, consider a private network such as [Tailscale Serve](https://tailscale.com/kb/1312/serve). Only your own devices reach the address. It would need that address in `ALLOWED_HOSTS` and `ALLOWED_ORIGINS`, and a server for the built web app. **This was not tested.**
 
-**Later, once there is a login: about $7 a month.**
+**Later, once section 5 is done: about $7 a month.**
 
 | Part | Choice | Why |
 |---|---|---|
@@ -74,16 +74,16 @@ In this order. The API refuses to start on a public address (`API_HOST`) until t
 
 | # | Work | Where |
 |---|---|---|
-| 1 | Login and sessions. `LOCAL_OWNER_ID` is replaced by the signed-in user. Every record already has an owner | `apps/api`, a new decision that replaces [ADR 0005](DECISIONS/0005-local-single-user-mode.md) |
-| 2 | Limits for requests and login attempts | `apps/api` |
+| 1 | A list of who may sign in. Login and sessions exist ([AUTHENTICATION.md](AUTHENTICATION.md)), but any Google account is accepted | `apps/api` |
+| 2 | Limits for all requests. Login attempts are limited already | `apps/api` |
 | 3 | A class for R2 that implements `FileStorage`, chosen by a variable | `apps/api/src/storage`, `services.module.ts` |
-| 4 | `API_HOST` may be a public address, but only with a login; secure cookies; trust in the platform's proxy | `packages/config`, `apps/api` |
+| 4 | `API_HOST` may be a public address, but only after the first step; trust in the platform's proxy | `packages/config`, `apps/api` |
 | 5 | A rewrite of `/api` on Vercel. Check first that files of 20 MB pass through it | `apps/web` |
 | 6 | A plan for health data: region of the servers, deletion, who can read backups. In many countries, health data of other people is specially protected by law. Get legal advice before anyone else uses it | |
 
 ### Settings for that deployment
 
-These are the existing variables. More will be added with the login and R2.
+These are the existing variables. More will be added with R2.
 
 | Variable | Hosted value | Secret |
 |---|---|---|
@@ -97,4 +97,4 @@ Keep secrets in the settings of the platform, never in Git. `pnpm backup` locall
 
 ### MCP
 
-**The MCP server stays on your computer, also after a deployment.** It has no login and speaks only to the application that started it, so there is no address to publish. A remote MCP server needs OAuth and is a separate project.
+**The MCP server stays on your computer, also after a deployment.** It has no sign-in and speaks only to the application that started it, so there is no address to publish. A remote MCP server needs OAuth and is a separate project.

@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { ItemMenu } from '@/components/list-parts';
 import { CurrencyTotals } from '@/components/money';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useMemberName } from '@/features/family/use-members';
 import { useLabels } from '@/hooks/use-labels';
 
 import { TreatmentSummary } from './treatment-summary';
@@ -13,6 +14,7 @@ import { TreatmentSummary } from './treatment-summary';
 export function VisitCard({ visit, onDelete }: { visit: VisitDto; onDelete: () => void }) {
   const { t } = useTranslation();
   const labels = useLabels();
+  const nameOfMember = useMemberName();
   const date = labels.date(visit.visitDate);
 
   return (
@@ -25,7 +27,11 @@ export function VisitCard({ visit, onDelete }: { visit: VisitDto; onDelete: () =
             </Link>
           </h3>
           <p className="text-muted-foreground wrap-anywhere">
-            {[visit.clinic?.name ?? t('clinics.none'), visit.dentist?.name]
+            {[
+              nameOfMember(visit.member),
+              visit.clinic?.name ?? t('clinics.none'),
+              visit.dentist?.name,
+            ]
               .filter(Boolean)
               .join(' · ')}
           </p>

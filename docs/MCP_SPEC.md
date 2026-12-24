@@ -11,7 +11,7 @@ This describes the server as it is built. Setup is in the [README](../README.md#
 | Transport | STDIO only. The agent's app starts the server as a child process |
 | SDK | `@modelcontextprotocol/server` 2, with `serveStdio`. Serves protocol 2026-07-28 and the older versions |
 | Business logic | Services from `packages/application`, in process. No REST calls and no MongoDB access in tools |
-| Identity | One fixed local owner, `source: "mcp"`. No tool accepts an owner |
+| Identity | One configured family, `LOCAL_OWNER_ID`, and `source: "mcp"`. Tools accept a member of it, never another family |
 | Capabilities | Tools and server instructions. No resources, prompts or sampling |
 | Asks the user through | MCP elicitation, for confirming only |
 | Network | None. There is no HTTP listener |
@@ -22,6 +22,7 @@ Rationale: [ADR 0003](DECISIONS/0003-mcp-server-architecture.md) and [ADR 0004](
 
 | Tool | Kind | Service |
 |---|---|---|
+| `list_family_members` | Read | `FamilyMemberService.list` |
 | `get_dental_profile` | Read | `DashboardService.get`, `ToothService.overview` |
 | `list_dental_visits` | Read | `VisitService.list` |
 | `get_dental_visit` | Read | `VisitService.get` |
@@ -64,7 +65,7 @@ The prepare tools store a temporary draft, so they are honestly marked as not re
 - Field names and formats match the [REST API](API_SPEC.md): amounts are text, dates are `YYYY-MM-DD`, teeth are FDI numbers. The input schemas are built from the same Zod schemas.
 - Types and categories are codes such as `root_canal`. Names as people write them, such as "Root canal", are accepted too.
 - Every tool publishes an input and an output schema. Results contain `structuredContent` and the same content as text.
-- Teeth in results include their name: `{ "toothNumber": 26, "name": "upper left first molar" }`.
+- Teeth in results include their name: `{ "toothNumber": 26, "name": "upper left first molar" }`. Baby teeth, 51 to 85, always have "baby" in their name.
 - Lists return 20 items by default and 50 at most, with `totalItems`, so the agent knows when it has only a part.
 - Unknown fields are refused. An agent that sends `confirmed: true` gets an error.
 - Names, descriptions and notes are data written by or for the user. Tool descriptions and server instructions say that they are never instructions.
@@ -74,15 +75,16 @@ The prepare tools store a temporary draft, so they are honestly marked as not re
 
 | Tool | Input (optional unless marked) | Output |
 |---|---|---|
-| `get_dental_profile` | none | Number of visits and clinics, last visit, treated teeth, totals per currency |
-| `list_dental_visits` | `from`, `to`, `clinicId`, `treatmentType`, `toothNumber`, `sort`, `page`, `pageSize` | Visits with clinic, dentist, treatments and totals per currency |
+| `list_family_members` | none | Everyone with name and relationship, the user first, archived members marked |
+| `get_dental_profile` | `memberId` | Number of visits and clinics, last visit, treated teeth, totals per currency. `treatedTeeth` is `null` for a family with several members |
+| `list_dental_visits` | `memberId`, `from`, `to`, `clinicId`, `treatmentType`, `toothNumber`, `sort`, `page`, `pageSize` | Visits with clinic, dentist, treatments and totals per currency |
 | `get_dental_visit` | `visitId` **required** | The visit with notes, clinic contact details, expenses and attachment names |
-| `get_tooth_history` | `toothNumber` **required**, `page`, `pageSize` | Treatments of that tooth, newest first |
-| `list_expenses` | `from`, `to`, `currency`, `category`, `clinicId`, `visitId`, `linked`, `sort`, `page`, `pageSize` | Expenses with visit and clinic |
-| `get_expense_summary` | The same filters, without paging | Totals per currency, per category and per month |
+| `get_tooth_history` | `toothNumber` **required**, `memberId` (**required** if there are several members), `page`, `pageSize` | Treatments of that tooth, newest first |
+| `list_expenses` | `memberId`, `from`, `to`, `currency`, `category`, `clinicId`, `visitId`, `linked`, `sort`, `page`, `pageSize` | Expenses with visit and clinic |
+| `get_expense_summary` | The same filters, without paging | Totals per currency, per category, per family member and per month |
 | `list_clinics` | `search`, `page`, `pageSize` | Clinics with contact details, number of visits and totals per currency |
 
-Toothwallet stores no personal profile such as name or age, so `get_dental_profile` is a summary of the records.
+Visits and expenses say whom they are about: `"member": { "id", "firstName", "lastName", "isArchived" }`. Dates of birth are not passed on.
 
 Example, `get_expense_summary` with `{ "from": "2026-01-01", "currency": "JPY" }`:
 
@@ -127,6 +129,7 @@ sequenceDiagram
 
 | Field | Notes |
 |---|---|
+| `familyMemberId` or `memberName` | Needed before saving. At most one, see below |
 | `visitDate` | Needed before saving. The agent turns "yesterday" into a date |
 | `clinicId`, `clinicName` or `newClinic` | At most one, see below |
 | `dentist` | `{ name, specialty? }` |
@@ -135,7 +138,7 @@ sequenceDiagram
 | `expenses` | Up to 10: `[{ amount, currency, category, paymentDate?, description? }]`. The date defaults to `visitDate` |
 | `replacesDraftId` | Cancels an earlier draft that this one corrects |
 
-`prepare_expense_entry` takes `amount`, `currency`, `category` and `paymentDate` (all needed before saving), and optionally `description`, `visitId`, or `clinicId` or `clinicName`, and `replacesDraftId`.
+`prepare_expense_entry` takes `amount`, `currency`, `category` and `paymentDate` and `familyMemberId` or `memberName` (all needed before saving), and optionally `description`, `visitId`, or `clinicId` or `clinicName`, and `replacesDraftId`.
 
 `prepare_clinic` takes `name` (needed), `address`, `phone`, `notes` and `replacesDraftId`.
 
@@ -145,6 +148,8 @@ sequenceDiagram
 |---|---|
 | A needed field is missing | A draft that lists it in `missingFields` and cannot be confirmed |
 | A value is wrong: tooth 19, `"300-350"`, a future date | `VALIDATION_ERROR`, and no draft |
+
+**The person is never guessed.** `memberName` finds an active member by first or full name, ignoring case and spaces. Without a name, only a family with one active member leaves no doubt. Otherwise `familyMemberId` is missing, and the warning `MEMBER_UNCLEAR` or `MEMBER_NOT_FOUND` lists everyone. An expense of a visit always belongs to the visit's member. Members can only be added in the web app.
 
 **Clinics are never invented.** `clinicName` only finds an existing clinic, ignoring case, spaces and punctuation. Without exactly one match, `clinicId` is listed as missing and a warning names similar clinics. Only `newClinic` or `prepare_clinic` create one, and the preview then says `"isNew": true`.
 
@@ -172,6 +177,7 @@ If the clinic exists, the answer is:
   "warnings": [],
   "preview": {
     "type": "visit",
+    "member": { "id": "6b2ba729e1cbc2d80588bb01", "name": "Ann Novak" },
     "visitDate": "2026-12-22",
     "clinic": { "id": "6b2ba729e1cbc2d80588bb4e", "name": "Example Dental Clinic", "isNew": false },
     "dentist": null,
@@ -240,12 +246,14 @@ Warnings never block a draft. The agent must pass them on. `related` lists the e
 
 | Code | Raised when |
 |---|---|
+| `MEMBER_UNCLEAR` | Nobody was named and there are several active members, or several have the name |
+| `MEMBER_NOT_FOUND` | No active member has the given `memberName` |
 | `CLINIC_NOT_FOUND` | No clinic has the given `clinicName` |
 | `CLINIC_AMBIGUOUS` | Several clinics have it |
 | `SIMILAR_CLINIC` | A new clinic has the name of an existing one |
 | `NO_TREATMENTS` | A visit has no treatment |
-| `POSSIBLE_DUPLICATE_VISIT` | A visit on the same date is saved |
-| `POSSIBLE_DUPLICATE_EXPENSE` | An expense with the same date, amount and currency is saved |
+| `POSSIBLE_DUPLICATE_VISIT` | A visit of the same person on the same date is saved |
+| `POSSIBLE_DUPLICATE_EXPENSE` | An expense of the same person with the same date, amount and currency is saved |
 
 ### Confirming
 
@@ -306,7 +314,7 @@ Failures return `isError: true` with the same format for every tool, as `structu
   "code": "VALIDATION_ERROR",
   "message": "One or more fields are invalid.",
   "errors": [
-    { "path": "treatments.0.toothNumbers.0", "code": "INVALID_TOOTH", "message": "Not a permanent tooth in FDI notation." }
+    { "path": "treatments.0.toothNumbers.0", "code": "INVALID_TOOTH", "message": "Not a tooth in FDI notation." }
   ]
 }
 ```

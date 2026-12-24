@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { Database } from './database.js';
-import { OWNER, startTestDatabase } from './test-database.test-support.js';
+import { FAMILY, startTestDatabase } from './test-database.test-support.js';
 
 const UNREACHABLE = 'mongodb://127.0.0.1:1/toothwallet';
 const ALL = { page: 1, pageSize: 10 };
@@ -24,11 +24,11 @@ describe('Database', () => {
     const { clinics } = database.repositories;
 
     await database.run(async () => {
-      await clinics.create(OWNER, { name: 'Saved A', source: 'web' });
-      await clinics.create(OWNER, { name: 'Saved B', source: 'web' });
+      await clinics.create(FAMILY, { name: 'Saved A', source: 'web' });
+      await clinics.create(FAMILY, { name: 'Saved B', source: 'web' });
     });
 
-    expect((await clinics.list(OWNER, { search: 'Saved' }, ALL)).totalItems).toBe(2);
+    expect((await clinics.list(FAMILY, { search: 'Saved' }, ALL)).totalItems).toBe(2);
   });
 
   it('saves nothing when a transaction fails', async () => {
@@ -36,12 +36,12 @@ describe('Database', () => {
 
     await expect(
       database.run(async () => {
-        await clinics.create(OWNER, { name: 'Lost', source: 'web' });
+        await clinics.create(FAMILY, { name: 'Lost', source: 'web' });
         throw new Error('stop');
       }),
     ).rejects.toThrow('stop');
 
-    expect((await clinics.list(OWNER, { search: 'Lost' }, ALL)).totalItems).toBe(0);
+    expect((await clinics.list(FAMILY, { search: 'Lost' }, ALL)).totalItems).toBe(0);
   });
 });
 

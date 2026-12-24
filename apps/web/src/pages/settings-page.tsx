@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { AccountSetting } from '@/features/auth/account-setting';
 import { CurrencyCombobox } from '@/features/expenses/currency-combobox';
 import { formatDate, today } from '@/lib/format';
 import { DATE_FORMATS, THEMES, updateSettings, useSettings } from '@/lib/settings';
@@ -20,6 +21,9 @@ export function Component() {
     <div className="w-full max-w-xl">
       <PageHeader title={t('sections.settings.title')} />
       <div className="flex flex-col divide-y divide-border">
+        <Setting title={t('auth.account')}>
+          <AccountSetting />
+        </Setting>
         <Setting title={t('settings.currency')} help={t('settings.currencyHelp')}>
           <div className="max-w-sm">
             <Label htmlFor={currencyId} className="sr-only">

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useSearchParams } from 'react-router';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,9 @@ const TABS = [
 /** Title and tabs shared by the views of Dental History. */
 export function HistoryHeader() {
   const { t } = useTranslation();
+  // Whose history it is stays the same in every view.
+  const memberId = useSearchParams()[0].get('memberId');
+  const search = memberId ? `?${new URLSearchParams({ memberId })}` : '';
 
   return (
     <>
@@ -30,7 +33,7 @@ export function HistoryHeader() {
         {TABS.map(({ key, to }) => (
           <NavLink
             key={key}
-            to={to}
+            to={{ pathname: to, search }}
             end
             className={({ isActive }) =>
               cn(

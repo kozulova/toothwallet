@@ -6,7 +6,9 @@ import {
   calendarDateSchema,
   currencyTotalSchema,
   dateRangeFields,
+  idSchema,
   isOrderedRange,
+  memberReferenceSchema,
   ORDERED_RANGE_ERROR,
   timestampSchema,
 } from './fields.js';
@@ -19,13 +21,16 @@ export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 export const exportQuerySchema = z
   .strictObject({
+    memberId: idSchema.describe('Whose history, also of an archived family member'),
     format: z.enum(EXPORT_FORMATS).default('pdf'),
     name: z
       .string()
       .trim()
       .max(MAX_LENGTH.name)
       .optional()
-      .describe('Name to print on the PDF. It is not stored or logged'),
+      .describe(
+        'Printed on the PDF instead of the name of the family member. Not stored or logged',
+      ),
     ...dateRangeFields,
     includeExpenses: booleanParameterSchema.default(true),
     includeNotes: booleanParameterSchema.default(false),
@@ -47,6 +52,7 @@ const exportedFileSchema = attachmentSchema.pick({ fileName: true, kind: true })
 /** Notes and expenses are null when they were not asked for, and empty when there are none. */
 export const dentalHistoryExportSchema = z.object({
   product: z.string(),
+  member: memberReferenceSchema.pick({ firstName: true, lastName: true }),
   exportedAt: timestampSchema,
   period: z.object({ from: calendarDateSchema.nullable(), to: calendarDateSchema.nullable() }),
   visits: z

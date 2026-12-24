@@ -7,6 +7,7 @@ import {
   currencyTotalSchema,
   dentistSchema,
   expenseSchema,
+  familyMemberSchema,
   pageOf,
   toothHistorySchema,
   toothOverviewSchema,
@@ -28,6 +29,7 @@ const treatmentView = treatmentSchema
 
 const expenseView = expenseSchema.pick({
   id: true,
+  member: true,
   paymentDate: true,
   amount: true,
   currency: true,
@@ -51,6 +53,7 @@ const clinicView = clinicSchema.pick({
 const visitView = visitSchema
   .pick({
     id: true,
+    member: true,
     visitDate: true,
     clinic: true,
     dentist: true,
@@ -62,6 +65,7 @@ const visitView = visitSchema
 export const visitDetailView = visitDetailSchema
   .pick({
     id: true,
+    member: true,
     visitDate: true,
     clinic: true,
     dentist: true,
@@ -70,7 +74,7 @@ export const visitDetailView = visitDetailSchema
   })
   .extend({
     treatments: z.array(treatmentView),
-    expenses: z.array(expenseView.omit({ visit: true, clinic: true })),
+    expenses: z.array(expenseView.omit({ member: true, visit: true, clinic: true })),
     attachments: z
       .array(attachmentSchema.pick({ fileName: true, kind: true, mimeType: true }))
       .describe('Names only. File contents are not available'),
@@ -80,8 +84,18 @@ export const profileView = z.object({
   visitCount: z.int(),
   clinicCount: z.int(),
   lastVisit: visitView.nullable(),
-  treatedTeeth: toothOverviewSchema.shape.items,
+  treatedTeeth: toothOverviewSchema.shape.items
+    .nullable()
+    .describe('Null for a whole family, because teeth always belong to one person'),
   totalsByCurrency: z.array(currencyTotalSchema).describe('Everything ever paid, per currency'),
+});
+
+export const memberListView = z.object({
+  items: z.array(
+    familyMemberSchema
+      .pick({ id: true, firstName: true, lastName: true, relationship: true })
+      .extend({ isArchived: z.boolean().describe('Keeps old records, but gets no new ones') }),
+  ),
 });
 
 export const visitPageView = pageOf(visitView);

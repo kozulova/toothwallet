@@ -106,6 +106,29 @@ The MCP check comes this early because sharing services between two applications
 
 **Done when:** the end-to-end tests pass, a backup has been restored successfully, and someone else can run the project from the README.
 
+## Sign-in and family management
+
+> **In progress.** Both parts are approved: [ADR 0006](DECISIONS/0006-google-sign-in.md) and [ADR 0007](DECISIONS/0007-family-management.md).
+
+Family management needs a user, so the two are built in this order. Each step ends with `pnpm check` and a review.
+
+| Step | Work | Prompt |
+|---|---|---|
+| 1 | Settings, users, sessions (**done**) | Auth 1 |
+| 2 | Google sign-in on the server (**done**, not tried with a real Google account yet) | Auth 2 |
+| 3 | Tokens, refresh, sign-out (**done**) | Auth 3 |
+| 4 | Family and members on the server, created at sign-in, with isolation tests (**done**) | Family B and C |
+| 5 | Sign-in in the web app; every endpoint protected (**done**, not tried with a real Google account yet) | Auth 4 |
+| 6 | Family pages (**done**) | Family D |
+| 7 | `familyId` and member on all records, migration, member field and filter, MCP (**done**) | Family E |
+| 8 | Baby teeth: rules, names, tooth chart, export, MCP (**done**) | None, decided separately |
+| 9 | Family overview (**done**) | Family F |
+| 10 | Security review of everything together | Auth 5 |
+
+Kubernetes (Auth 6) is not planned. The owner decided against it on 24 December 2026; Docker Compose stays.
+
+**Covers:** FAM-1 to FAM-18.
+
 ## After the MVP
 
 Ideas, not commitments. Each needs its own decision.
@@ -116,11 +139,11 @@ Ideas, not commitments. Each needs its own decision.
 | Refunds and insurance reimbursements | Decision on net and gross totals |
 | Currency conversion with stored rates | Rate source |
 | Additional languages | none |
-| Primary teeth, tooth surfaces, US numbering display | none |
-| Authentication and multiple users | Hosting and security plan |
+| Tooth surfaces, US numbering display | none |
 | Remote MCP with OAuth | Authentication |
 | Object storage for files (Cloudflare R2) | Hosting |
 | Hosting, about $7 a month | Authentication. Steps in [DEPLOYMENT.md](DEPLOYMENT.md#5-what-must-be-built-before-a-deployment) |
-| Family accounts | Authentication |
+| Accounts for family members, several managers | Family management |
+| Appointments and reminders | A product decision, because Toothwallet records only the past |
 
-Diagnosis, X-ray analysis, treatment recommendations and appointment booking are outside the product, not postponed.
+Diagnosis, X-ray analysis, treatment recommendations and booking appointments with clinics are outside the product, not postponed.

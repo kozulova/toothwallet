@@ -1,9 +1,4 @@
-import {
-  type FieldErrorCode,
-  isCalendarDate,
-  isCurrencyCode,
-  isPermanentTooth,
-} from '@toothwallet/domain';
+import { type FieldErrorCode, isCalendarDate, isCurrencyCode, isTooth } from '@toothwallet/domain';
 import * as z from 'zod';
 
 /** Options for a refinement whose failure has its own field error code. */
@@ -28,12 +23,12 @@ export const amountSchema = z
   .string('Must be a string, such as "120.50", so that no precision is lost.')
   .meta({ example: '120.50' });
 
-const NOT_A_TOOTH = fails('INVALID_TOOTH', 'Not a permanent tooth in FDI notation.');
+const NOT_A_TOOTH = fails('INVALID_TOOTH', 'Not a tooth in FDI notation.');
 
-export const toothNumberSchema = z.number().refine(isPermanentTooth, NOT_A_TOOTH);
+export const toothNumberSchema = z.number().refine(isTooth, NOT_A_TOOTH);
 
 /** For URLs, where every value is text. */
-export const toothNumberParameterSchema = z.coerce.number().refine(isPermanentTooth, NOT_A_TOOTH);
+export const toothNumberParameterSchema = z.coerce.number().refine(isTooth, NOT_A_TOOTH);
 
 export const requiredText = (max: number) => z.string().trim().min(1).max(max);
 
@@ -89,6 +84,31 @@ export const currencyTotalSchema = z.object({
 });
 
 export type CurrencyTotalDto = z.infer<typeof currencyTotalSchema>;
+
+/** Whom a record is about. Also for archived members, whose records stay. */
+export const memberReferenceSchema = z.object({
+  id: idSchema,
+  firstName: z.string(),
+  lastName: z.string().nullable(),
+  isArchived: z.boolean(),
+});
+export type MemberReferenceDto = z.infer<typeof memberReferenceSchema>;
+
+/** For lists. An unknown member gives an empty list. */
+export const memberFilterSchema = idSchema
+  .optional()
+  .describe('Only this family member, who may be archived. Without it, the whole family');
+
+export const REQUIRED_MEMBER_ERROR = {
+  path: ['familyMemberId'],
+  ...fails('REQUIRED', 'Say which family member this is about.'),
+  // Also checked while other fields are missing, so that all of them are named together.
+  when: ({ value }: { value: unknown }) => typeof value === 'object' && value !== null,
+};
+
+/** One exact total for one member and one currency. */
+export const memberTotalSchema = currencyTotalSchema.extend({ member: memberReferenceSchema });
+export type MemberTotalDto = z.infer<typeof memberTotalSchema>;
 
 export const clinicReferenceSchema = z.object({ id: idSchema, name: z.string() });
 

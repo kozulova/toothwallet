@@ -21,11 +21,11 @@ export class ExportsController {
 
   @Get('dental-history')
   @Documented({
-    summary: 'Download the dental history as PDF, or as JSON with format=json',
+    summary: 'Download the dental history of one family member as PDF, or as JSON with format=json',
     files: ['application/pdf'],
     response: dentalHistoryExportSchema,
     query: exportQuerySchema,
-    problems: [400],
+    problems: [400, 404],
   })
   async dentalHistory(
     @Context() context: RequestContext,
