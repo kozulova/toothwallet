@@ -49,6 +49,18 @@ describe('navigation and states', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dental visit');
   });
 
+  it('stays usable when a link looks like another website', async () => {
+    const { user } = renderApp(`${window.location.origin}//example.com/`);
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/example.com/');
+
+    const sidebar = within(screen.getByRole('complementary'));
+    await user.click(sidebar.getByRole('button', { name: 'Add new' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Add clinic' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/example.com/'));
+  });
+
   it('shows a not-found page for an unknown address', async () => {
     renderApp('/unknown');
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Page not found');

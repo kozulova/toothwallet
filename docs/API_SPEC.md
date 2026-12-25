@@ -110,7 +110,7 @@ The refresh token is never in the JSON, only in the cookie `toothwallet_refresh`
 | Any problem with the Google token, or a deactivated user | 401 `GOOGLE_SIGN_IN_FAILED`, always the same. The API log names the reason, without the token or the person |
 | Another user has this email address | 409 `ACCOUNT_CONFLICT`. Accounts are never connected automatically |
 | Google cannot be reached to load its public keys | 503 `GOOGLE_UNAVAILABLE` |
-| Access or refresh token missing, wrong, expired or revoked | 401 `UNAUTHENTICATED`, always the same. `refresh` also removes the cookie |
+| Access or refresh token missing, wrong, expired or revoked, or a deactivated user | 401 `UNAUTHENTICATED`, always the same. `refresh` also removes the cookie |
 | Another request refreshed the session within the last 10 seconds | 409 `REFRESH_CONFLICT`. The cookie stays. Try once more; the browser then sends the new one |
 
 ## Clinics

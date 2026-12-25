@@ -79,7 +79,8 @@ In this order. The API refuses to start on a public address (`API_HOST`) until t
 | 3 | A class for R2 that implements `FileStorage`, chosen by a variable | `apps/api/src/storage`, `services.module.ts` |
 | 4 | `API_HOST` may be a public address, but only after the first step; trust in the platform's proxy | `packages/config`, `apps/api` |
 | 5 | A rewrite of `/api` on Vercel. Check first that files of 20 MB pass through it | `apps/web` |
-| 6 | A plan for health data: region of the servers, deletion, who can read backups. In many countries, health data of other people is specially protected by law. Get legal advice before anyone else uses it | |
+| 6 | The headers of the web pages, above all the content security policy. They are in `apps/web/vite.config.ts` and shown by `curl -I http://localhost:5173` while `vite preview` runs. The host has to send the same ones | `apps/web` |
+| 7 | A plan for health data: region of the servers, deletion, who can read backups. In many countries, health data of other people is specially protected by law. Get legal advice before anyone else uses it | |
 
 ### Settings for that deployment
 

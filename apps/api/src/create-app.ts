@@ -26,7 +26,7 @@ export async function createApp(
 
   app.use(requestId);
   app.use(localAccess(env));
-  app.use('/api/v1', privateResponses);
+  app.use(privateResponses);
 
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new SchemaValidationPipe());

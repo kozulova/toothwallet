@@ -33,7 +33,8 @@ stateDiagram-v2
 
 1. **Sign in.** The server checks Google's ID token, finds or creates the user and their [family](ARCHITECTURE.md#14-family-management), and starts a session. If the browser had another session, that one ends.
 2. **Refresh.** The server replaces the hash in one atomic step that succeeds only if the old hash is still there. The old token is then used up.
-3. **Sign out.** The session is revoked and the cookie removed. An access token that someone copied before still works for up to 15 minutes.
+3. **Every other request.** The server checks the access token without the database, and then that the user is still active.
+4. **Sign out.** The session is revoked and the cookie removed. An access token that someone copied before still works for up to 15 minutes.
 
 Restoring a backup ends all sessions.
 
@@ -97,4 +98,6 @@ sequenceDiagram
 - Signing out does not end access tokens that were already issued.
 - There is no list of signed-in browsers and no "sign out everywhere". Changing `JWT_REFRESH_SECRET` signs everyone out at their next refresh.
 - The limits per minute are kept in memory, so they start again with the API.
-- Not tried with a real Google account yet.
+- There is no maximum age of a session that is used regularly.
+
+The security review with all findings, limits and a manual test for real Google accounts: [SECURITY_REVIEW.md](SECURITY_REVIEW.md).

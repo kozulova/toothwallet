@@ -21,6 +21,7 @@ The foundation, the data layer, the REST API, the web app, file storage, the PDF
 | Components and styling | `docs/DESIGN_SYSTEM.md` |
 | Running, CI, hosting | `docs/DEPLOYMENT.md` |
 | Signing in, tokens, sessions | `docs/AUTHENTICATION.md` |
+| Security findings and limits | `docs/SECURITY_REVIEW.md` |
 | Known limits and debt | `docs/QUALITY_REPORT.md` |
 | Changing a decision | `docs/DECISIONS/` |
 

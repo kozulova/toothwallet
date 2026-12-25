@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/lib/api-client';
 import { refreshSession } from '@/lib/session';
@@ -35,11 +35,6 @@ const googleButtons = () => screen.findAllByRole('button', { name: 'Continue wit
 const googleButton = async () => (await googleButtons())[0] as HTMLElement;
 const refreshes = (all: { path: string }[]) =>
   all.filter(({ path }) => path === '/auth/refresh').length;
-
-// Loaded on demand. The first time can take longer than a test waits for a button.
-beforeAll(async () => {
-  await import('@/pages/landing-page');
-});
 
 describe('signing in', () => {
   it('sends the Google credential, returns to the page that was asked for, and stores nothing', async () => {

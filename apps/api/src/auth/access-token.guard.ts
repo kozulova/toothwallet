@@ -6,7 +6,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { FamilyService, unauthenticated } from '@toothwallet/application';
+import { FamilyService, unauthenticated, UserService } from '@toothwallet/application';
 import type { Request } from 'express';
 
 import { rememberSignedIn } from '../http/request-context.js';
@@ -18,14 +18,15 @@ const IS_PUBLIC = 'isPublic';
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 /**
- * Runs for every endpoint. Lets only requests with a valid access token through, and finds the
- * family of the user. This is the only source of a family ID.
+ * Runs for every endpoint. Lets only requests with a valid access token of an active user through,
+ * and finds the family of the user. This is the only source of a family ID.
  */
 @Injectable()
 export class AccessTokenGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(UserService) private readonly users: UserService,
     @Inject(FamilyService) private readonly families: FamilyService,
   ) {}
 
@@ -37,7 +38,11 @@ export class AccessTokenGuard implements CanActivate {
     if (!token) throw unauthenticated();
 
     const { userId } = await this.tokens.verify('access', token);
-    const familyId = await this.families.idOf(userId);
+    // The token stays valid for some minutes after a user was deactivated.
+    const [familyId] = await Promise.all([
+      this.families.idOf(userId),
+      this.users.getActive(userId),
+    ]);
     // Cannot happen after signing in. Signing in again creates it.
     if (!familyId) throw unauthenticated();
 

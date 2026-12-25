@@ -6,7 +6,7 @@ Review of the complete application, version 0.1.0, on 23 December 2026.
 
 **How independent is this review?** Not fully. The same AI assistant wrote the code and reviewed it. To reduce the bias, the review relied on tools, on a separate calculation of all totals, and on unusual input sent to the running servers. A person who did not write the code should still look at it.
 
-**Update after this review:** the project is now in a Git repository. A lint workflow, backup and restore were added; see [DEPLOYMENT.md](DEPLOYMENT.md). This settles 8.2. For 8.1, the owner chose to run only lint on GitHub; tests are run locally with `pnpm check`. The rest describes the state on the day of the review. Signing in with Google was added later and settles 8.3, see [AUTHENTICATION.md](AUTHENTICATION.md). The rest of this report describes the state on the day of the review.
+**Update after this review:** the project is now in a Git repository. A lint workflow, backup and restore were added; see [DEPLOYMENT.md](DEPLOYMENT.md). This settles 8.2. For 8.1, the owner chose to run only lint on GitHub; tests are run locally with `pnpm check`. The rest describes the state on the day of the review. Signing in with Google was added later and settles 8.3, see [AUTHENTICATION.md](AUTHENTICATION.md) and the [security review](SECURITY_REVIEW.md). The rest of this report describes the state on the day of the review.
 
 ## 1. Result
 

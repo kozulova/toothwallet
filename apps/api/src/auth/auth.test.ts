@@ -259,6 +259,19 @@ describe('authentication', () => {
       await database.models.User.updateOne({}, { $set: { isActive: false } });
       expect((await me(`Bearer ${accessToken}`)).status).toBe(401);
     });
+
+    it('refuses a deactivated user at the records too, and lets them in again afterwards', async () => {
+      const { accessToken } = await newSession();
+      const clinics = () =>
+        request(app.getHttpServer())
+          .get('/api/v1/clinics')
+          .set({ Host: 'localhost:3000', Authorization: `Bearer ${accessToken}` });
+
+      await database.models.User.updateOne({}, { $set: { isActive: false } });
+      await clinics().expect(401);
+      await database.models.User.updateOne({}, { $set: { isActive: true } });
+      await clinics().expect(200);
+    });
   });
 
   describe('POST /auth/refresh', () => {

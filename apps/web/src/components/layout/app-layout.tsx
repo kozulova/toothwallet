@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Outlet, ScrollRestoration, useMatch } from 'react-router';
+import { Link, Outlet, ScrollRestoration, useMatch } from 'react-router';
 
 import { AddNewSheet } from '@/components/add-new-menu';
+import { Logo } from '@/components/logo';
 import { Toaster } from '@/components/ui/sonner';
 import { ConnectionBanner } from '@/features/system/connection-banner';
 import { cn } from '@/lib/utils';
@@ -27,7 +28,9 @@ export function AppLayout() {
 
       <Sidebar />
       <header className="flex min-h-15 items-center justify-between border-b border-border px-4 md:hidden">
-        <span className="font-semibold">{t('app.name')}</span>
+        <Link to="/" className="rounded-md">
+          <Logo className="text-lg" />
+        </Link>
         {!isForm && <AddNewSheet />}
       </header>
 

@@ -3,7 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 /** A tooth that closes like a wallet. The same drawing is in public/favicon.svg. */
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+  className,
+  nameClassName,
+}: {
+  className?: string;
+  /** For example to hide the name where there is only room for the drawing. */
+  nameClassName?: string;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -16,7 +23,7 @@ export function Logo({ className }: { className?: string }) {
         <path className="fill-background" d="M29.5 9.5h-8a3.5 3.5 0 0 0 0 7h7z" />
         <circle cx="22" cy="13" r="1.5" className="fill-primary" />
       </svg>
-      {t('app.name')}
+      <span className={nameClassName}>{t('app.name')}</span>
     </span>
   );
 }

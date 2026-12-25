@@ -70,6 +70,7 @@ describe('REST API', () => {
 
   it('documents the health endpoint in OpenAPI from the shared schema', async () => {
     const response = await request(app.getHttpServer()).get('/api/docs-json').set('Host', HOST);
+    expect(response.headers['x-frame-options']).toBe('SAMEORIGIN');
     const document = JSON.stringify(response.body);
 
     expect(response.status).toBe(200);

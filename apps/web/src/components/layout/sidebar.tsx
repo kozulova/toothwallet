@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { NavLink, useLocation } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 
 import { AddNewMenu } from '@/components/add-new-menu';
+import { Logo } from '@/components/logo';
 import { cn } from '@/lib/utils';
 
 import { isInSection, NAVIGATION_ITEMS } from './navigation-items';
@@ -14,7 +15,9 @@ export function Sidebar() {
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col gap-6 overflow-y-auto bg-card px-2 py-6 md:flex lg:w-60 lg:px-4">
-      <p className="hidden px-3 text-lg font-semibold lg:block">{t('app.name')}</p>
+      <Link to="/" className="rounded-md lg:px-3">
+        <Logo className="text-lg max-lg:justify-center" nameClassName="max-lg:sr-only" />
+      </Link>
       <AddNewMenu />
       <nav aria-label={t('layout.mainNavigation')}>
         <ul className="flex flex-col gap-1">
