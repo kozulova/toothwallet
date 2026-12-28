@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
 
-import { COLORS, NAMES, PEOPLE, totalOf, TREATMENTS, usd } from './demo-data';
+import { COLORS, PEOPLE, totalOf, TREATMENTS, price } from './demo-data';
 import { MockCard, MonthBars, Picture, TreatmentRow } from './mock-parts';
 import { SectionTitle, WIDTH } from './section';
 
@@ -19,13 +19,18 @@ export function ExpensesSection() {
           className="max-sm:px-2"
         />
         <Picture
-          label={t('landing.expenses.picture')}
+          label={t('landing.expenses.picture', {
+            total: price(totalOf()),
+            people: PEOPLE.map(
+              (person) => `${t(`landing.demo.people.${person}`)} ${price(totalOf(person))}`,
+            ).join(', '),
+          })}
           className="mt-10 grid gap-4 md:grid-cols-[1fr_1.6fr]"
         >
           <MockCard className="settle flex flex-col justify-center md:p-6">
             <p className="text-muted-foreground">{t('landing.demo.familyTotal')}</p>
             <p className="font-display text-6xl font-semibold text-ink tabular-nums">
-              {usd(totalOf())}
+              {price(totalOf())}
             </p>
           </MockCard>
           <MockCard className="settle md:p-6">
@@ -38,8 +43,8 @@ export function ExpensesSection() {
               {PEOPLE.map((person) => (
                 <li key={person}>
                   <div className="flex justify-between">
-                    <span>{NAMES[person]}</span>
-                    <span className="font-semibold tabular-nums">{usd(totalOf(person))}</span>
+                    <span>{t(`landing.demo.people.${person}`)}</span>
+                    <span className="font-semibold tabular-nums">{price(totalOf(person))}</span>
                   </div>
                   <div
                     className={cn('mt-1.5 h-2.5 rounded-full', COLORS[person].strong)}

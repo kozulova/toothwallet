@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { LanguageSwitch } from '@/components/language-switch';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -43,7 +44,7 @@ export function SiteHeader({ action, status }: { action?: ReactNode; status?: Re
               <li key={section}>
                 <SectionLink
                   section={section}
-                  className="flex h-10 items-center rounded-full px-4 font-medium text-ink transition-colors hover:bg-accent"
+                  className="flex h-10 items-center rounded-full px-3 font-medium whitespace-nowrap text-ink xl:px-4 transition-colors hover:bg-accent"
                 >
                   {t(`landing.links.${section}`)}
                 </SectionLink>
@@ -52,6 +53,7 @@ export function SiteHeader({ action, status }: { action?: ReactNode; status?: Re
           </ul>
         </nav>
         <div className="flex items-center gap-1 justify-self-end">
+          <LanguageSwitch className="px-3 text-sm text-ink hover:bg-accent max-xl:hidden" />
           {action}
           <Button
             ref={toggle}
@@ -85,6 +87,9 @@ export function SiteHeader({ action, status }: { action?: ReactNode; status?: Re
               </SectionLink>
             </li>
           ))}
+          <li>
+            <LanguageSwitch className="h-12 text-lg text-ink" />
+          </li>
         </ul>
       </nav>
       {status}

@@ -1,4 +1,5 @@
-import { isCurrencyCode } from '@toothwallet/domain';
+import { isCurrencyCode, type Language, LANGUAGES } from '@toothwallet/domain';
+import i18next from 'i18next';
 import { useSyncExternalStore } from 'react';
 import * as z from 'zod';
 
@@ -14,9 +15,22 @@ export type DateFormat = (typeof DATE_FORMATS)[number];
 export const THEMES = ['light', 'dark', 'device'] as const;
 export type Theme = (typeof THEMES)[number];
 
+/** The first language of the browser that Toothwallet speaks. */
+function deviceLanguage(): Language {
+  for (const tag of navigator.languages) {
+    const language = LANGUAGES.find((known) => known === tag.split('-')[0]);
+    if (language) return language;
+  }
+  return 'en';
+}
+
 // A damaged value falls back to its default without affecting the others.
 const settingsSchema = z.object({
-  currency: z.string().refine(isCurrencyCode).catch('USD'),
+  language: z.enum(LANGUAGES).catch(deviceLanguage),
+  currency: z
+    .string()
+    .refine(isCurrencyCode)
+    .catch(() => (deviceLanguage() === 'uk' ? 'UAH' : 'USD')),
   dateFormat: z.enum(DATE_FORMATS).catch('text'),
   theme: z.enum(THEMES).catch('device'),
 });
@@ -43,6 +57,16 @@ function applyTheme(): void {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 }
 
+function applyLanguage(): void {
+  document.documentElement.lang = current.language;
+  if (i18next.isInitialized && i18next.language !== current.language) {
+    void i18next.changeLanguage(current.language);
+  }
+}
+
+/** For formats outside of components. Components change with the texts. */
+export const currentLanguage = (): Language => current.language;
+
 export function updateSettings(changes: Partial<Settings>): void {
   current = { ...current, ...changes };
   try {
@@ -51,6 +75,7 @@ export function updateSettings(changes: Partial<Settings>): void {
     // Storage can be blocked. The setting then lasts until the page closes.
   }
   applyTheme();
+  applyLanguage();
   for (const listener of listeners) listener();
 }
 
@@ -73,8 +98,9 @@ export function keepLight(): () => void {
   };
 }
 
-/** Follows the device while the theme is "device". */
-export function watchDeviceTheme(): void {
+/** Applies the saved settings, and follows the device while the theme is "device". */
+export function startSettings(): void {
+  applyLanguage();
   applyTheme();
   darkDevice().addEventListener('change', applyTheme);
 }

@@ -320,7 +320,7 @@ The landing page and the Privacy, Terms and Contact pages speak to visitors, so 
 | `mint`, `lilac`, `peach`, `sky` | `#2B8F8A`, `#8069C4`, `#E58A5B`, `#4F86CC` | One person of the example family each: Alex, Sarah, Emma, Noah. Never text |
 | The same with `-soft` | `#D8EFEB`, `#E8E2F7`, `#FDE5D8`, `#DCEAF9` | Backgrounds |
 
-- **Type:** headings in Gabarito, everything else in Inter. Heading sizes: 44 to 76 px at the top, 34 to 48 px for sections, 22 to 36 px inside them.
+- **Type:** headings in Gabarito, everything else in Inter. Gabarito has no Cyrillic letters, so Ukrainian headings are in Rubik. Heading sizes: 44 to 76 px at the top, 34 to 48 px for sections, 22 to 36 px inside them.
 - **Shape:** 32 px corners for large panels, 24 px for cards, 12 to 16 px for pictures of the app, pills for buttons.
 - **Shadow:** `shadow-window`, only below pictures of the app.
 - **Always light.** The chosen theme comes back after signing in.

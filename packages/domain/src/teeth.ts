@@ -1,3 +1,5 @@
+import type { Language } from './language.js';
+
 /** The only tooth numbering system in the MVP. Stored with every treatment. */
 export const TOOTH_SYSTEM = 'FDI';
 
@@ -44,14 +46,46 @@ const PRIMARY_NAMES = [
   'second baby molar',
 ];
 
+/** In Ukrainian, the canine is neuter and all other teeth are masculine. */
+const UKRAINIAN_QUADRANTS = {
+  masculine: ['верхній правий', 'верхній лівий', 'нижній лівий', 'нижній правий'],
+  neuter: ['верхнє праве', 'верхнє ліве', 'нижнє ліве', 'нижнє праве'],
+};
+const UKRAINIAN_PERMANENT_NAMES = [
+  'центральний різець',
+  'боковий різець',
+  'ікло',
+  'перший премоляр',
+  'другий премоляр',
+  'перший моляр',
+  'другий моляр',
+  'третій моляр',
+];
+const UKRAINIAN_PRIMARY_NAMES = [
+  'центральний молочний різець',
+  'боковий молочний різець',
+  'молочне ікло',
+  'перший молочний моляр',
+  'другий молочний моляр',
+];
+const CANINE = 3;
+
 /**
  * "upper right first molar" for 16 and "upper right first baby molar" for 54, from the patient's
  * point of view. Shown next to the number, because the same number can mean another tooth in US
  * notation (TTH-4).
  */
-export function toothName(toothNumber: number): string {
+export function toothName(toothNumber: number, language: Language = 'en'): string {
   if (!isTooth(toothNumber)) throw new RangeError('Not a tooth');
-  const quadrant = QUADRANT_NAMES[(Math.floor(toothNumber / 10) - 1) % QUADRANT_NAMES.length];
-  const names = isPrimaryTooth(toothNumber) ? PRIMARY_NAMES : PERMANENT_NAMES;
-  return `${quadrant} ${names[(toothNumber % 10) - 1]}`;
+  const quadrant = (Math.floor(toothNumber / 10) - 1) % QUADRANT_NAMES.length;
+  const position = toothNumber % 10;
+  const isPrimary = isPrimaryTooth(toothNumber);
+
+  if (language === 'uk') {
+    const quadrants = UKRAINIAN_QUADRANTS[position === CANINE ? 'neuter' : 'masculine'];
+    const names = isPrimary ? UKRAINIAN_PRIMARY_NAMES : UKRAINIAN_PERMANENT_NAMES;
+    return `${quadrants[quadrant]} ${names[position - 1]}`;
+  }
+  const names = isPrimary ? PRIMARY_NAMES : PERMANENT_NAMES;
+  return `${QUADRANT_NAMES[quadrant]} ${names[position - 1]}`;
 }

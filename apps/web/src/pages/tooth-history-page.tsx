@@ -1,4 +1,4 @@
-import { isTooth, toothName } from '@toothwallet/domain';
+import { isTooth } from '@toothwallet/domain';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
 
@@ -9,6 +9,7 @@ import { FamilyState } from '@/features/family/family-state';
 import { memberName } from '@/features/family/use-member-labels';
 import { ownerId, useEveryone } from '@/features/family/use-members';
 import { useToothHistory } from '@/features/teeth/api';
+import { toothName } from '@/lib/format';
 import { useLabels } from '@/hooks/use-labels';
 
 import { NotFoundPage } from './not-found-page';

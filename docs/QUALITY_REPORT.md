@@ -110,7 +110,7 @@ No open bug with wrong data is known. These limits can be noticed:
 | Item | Why it matters | Effort |
 |---|---|---|
 | Browser journeys are not in the repository | The next change could break one unnoticed | Medium |
-| Labels such as "Root canal" exist in the PDF code and in `en.json` | A second language would need both | Small |
+| Labels such as "Root canal" exist in the PDF code and in `en.json` | Settled when Ukrainian was added: both have two languages, checked by tests | Small |
 | Spending per clinic reads all expenses, and the export pages through them with a growing offset | Noticeable only with tens of thousands of records | Small |
 | Opening a visit makes 11 small queries, some repeated | Harmless locally at 22 ms, not with a remote database | Small |
 | The log of agent actions is never cleaned up | Grows slowly. It contains no dental data | Small |

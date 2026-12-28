@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
 
-import { COLORS, NAMES, PEOPLE } from './demo-data';
+import { COLORS, PEOPLE } from './demo-data';
 import { Portrait } from './portrait';
 import { SectionTitle, WIDTH } from './section';
 
@@ -37,7 +37,7 @@ export function FamilySection() {
                   />
                 </div>
                 <h3 className="mt-4 font-display text-2xl font-semibold text-ink">
-                  {NAMES[person]}
+                  {t(`landing.demo.people.${person}`)}
                 </h3>
                 <p className="text-muted-foreground">{t(`landing.family.roles.${person}`)}</p>
               </li>

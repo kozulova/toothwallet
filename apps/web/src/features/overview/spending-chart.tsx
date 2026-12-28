@@ -136,7 +136,7 @@ function MonthTick({
   return (
     <text x={x} y={y + 8} textAnchor="middle" fontSize={12} fill="var(--muted-foreground)">
       <tspan className="hidden md:inline">{formatShortMonth(month)}</tspan>
-      <tspan className="md:hidden">{formatShortMonth(month).charAt(0)}</tspan>
+      <tspan className="md:hidden">{formatShortMonth(month).charAt(0).toUpperCase()}</tspan>
       {showsYear && (
         <tspan x={x} dy={13}>
           {month.slice(0, 4)}

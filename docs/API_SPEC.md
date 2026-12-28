@@ -330,6 +330,7 @@ The stored `fileName` is cleaned: no folders, control characters or characters t
 | `from`, `to` | Period of visits, and of expenses without a visit |
 | `includeExpenses` | `true` by default. If `false`, receipts are left out of the file lists too |
 | `includeNotes` | `false` by default, because the file is often shared |
+| `language` | `en` (default) or `uk`. Language of the PDF. The JSON is the same in every language |
 
 The document contains visits, oldest first, with their files listed by name; the same treatments grouped by tooth; and, if requested, expenses with exact totals per currency. An expense of an included visit is always listed with it, even if it was paid outside the period, and the totals cover exactly the listed expenses. An expense of a visit outside the period is not included, even if it was paid inside it; the PDF says so. Fields that were not requested are `null`.
 

@@ -26,9 +26,12 @@ export default function LandingPage() {
 
   useEffect(() => {
     document.title = t('landing.pageTitle');
+  }, [t]);
+
+  useEffect(() => {
     // The browser looked for the section before this page was there.
     document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
-  }, [t]);
+  }, []);
 
   return (
     <GoogleSignInProvider>

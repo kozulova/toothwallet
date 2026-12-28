@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/http';
 import { signIn } from '@/lib/session';
+import { useSettings } from '@/lib/settings';
 import { cn } from '@/lib/utils';
 
 const PROBLEMS = ['ACCOUNT_CONFLICT', 'GOOGLE_UNAVAILABLE', 'TOO_MANY_REQUESTS'] as const;
@@ -37,6 +38,7 @@ function useGoogleSignIn(): GoogleSignIn {
  * could not have separate ones. Google's script is loaded here only, never next to dental records.
  */
 export function GoogleSignInProvider({ children }: { children: ReactNode }) {
+  const { language } = useSettings();
   const [isLoaded, setIsLoaded] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [problem, setProblem] = useState<Problem>();
@@ -72,7 +74,7 @@ export function GoogleSignInProvider({ children }: { children: ReactNode }) {
   return (
     <GoogleOAuthProvider
       clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}
-      locale="en"
+      locale={language}
       onScriptLoadSuccess={() => setIsLoaded(true)}
       onScriptLoadError={() => setProblem('NO_GOOGLE')}
     >

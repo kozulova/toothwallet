@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
 
@@ -6,12 +7,12 @@ import {
   COLORS,
   type DemoTreatment,
   HIGHEST_MONTH,
+  monthName,
   MONTHS,
-  NAMES,
   PEOPLE,
   type Person,
   spentIn,
-  usd,
+  price,
 } from './demo-data';
 
 /** Pieces of Toothwallet's own screens, drawn again with example data. */
@@ -42,6 +43,8 @@ export function MockCard({ className, children }: { className?: string; children
 }
 
 export function Initial({ person, className }: { person: Person; className?: string }) {
+  const { t } = useTranslation();
+
   return (
     <span
       aria-hidden
@@ -51,7 +54,7 @@ export function Initial({ person, className }: { person: Person; className?: str
         className,
       )}
     >
-      {NAMES[person][0]}
+      {t(`landing.demo.people.${person}`)[0]}
     </span>
   );
 }
@@ -63,17 +66,19 @@ export function TreatmentRow({
   treatment: DemoTreatment;
   showPerson?: boolean;
 }) {
+  const { t } = useTranslation();
+
   return (
     <li className="flex items-center gap-3 py-2.5">
       <Initial person={person} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{name}</span>
+        <span className="block truncate font-medium">{t(`landing.demo.treatments.${name}`)}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {showPerson && `${NAMES[person]}, `}
-          {day} {month}
+          {showPerson && `${t(`landing.demo.people.${person}`)}, `}
+          {day} {monthName(month)}
         </span>
       </span>
-      <span className="font-semibold tabular-nums">{usd(cost)}</span>
+      <span className="font-semibold tabular-nums">{price(cost)}</span>
     </li>
   );
 }
@@ -101,8 +106,8 @@ export function MonthBars({ person, className }: { person?: Person; className?: 
             })}
           </div>
           <span className="border-t pt-1 text-center text-[11px] text-muted-foreground">
-            <span className="@md:hidden">{month[0]}</span>
-            <span className="hidden @md:inline">{month}</span>
+            <span className="@md:hidden">{monthName(month).charAt(0).toUpperCase()}</span>
+            <span className="hidden @md:inline">{monthName(month)}</span>
           </span>
         </div>
       ))}

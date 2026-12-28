@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { LanguageSwitch } from '@/components/language-switch';
 import { Logo } from '@/components/logo';
 import { cn } from '@/lib/utils';
 
@@ -18,6 +19,7 @@ export function SiteFooter() {
         <div className="max-w-sm">
           <Logo className="font-display text-[22px] text-ink" />
           <p className="mt-3 text-muted-foreground">{t('landing.footer.about')}</p>
+          <LanguageSwitch className="mt-3 text-ink underline-offset-4 hover:underline" />
         </div>
         <LinkList label={t('landing.footer.product')}>
           <SectionLink section="features" className={LINK}>

@@ -4,6 +4,7 @@ import { isCalendarDate, localDate, monthsBefore } from './calendar-date.js';
 import { normalizeEmail } from './users.js';
 import { comparableName } from './clinic-names.js';
 import { CURRENCY_CODES, isCurrencyCode, normalizeAmount } from './money.js';
+import { LANGUAGES } from './language.js';
 import { isPrimaryTooth, isTooth, PERMANENT_TEETH, PRIMARY_TEETH, toothName } from './teeth.js';
 
 describe('TTH-1, FAM-18: FDI teeth', () => {
@@ -159,6 +160,21 @@ describe('TTH-4: toothName', () => {
   });
 
   it('gives every tooth its own name', () => {
-    expect(new Set([...PERMANENT_TEETH, ...PRIMARY_TEETH].map(toothName)).size).toBe(52);
+    for (const language of LANGUAGES) {
+      const names = [...PERMANENT_TEETH, ...PRIMARY_TEETH].map((tooth) =>
+        toothName(tooth, language),
+      );
+      expect(new Set(names).size, language).toBe(52);
+    }
+  });
+
+  it.each([
+    [16, 'верхній правий перший моляр'],
+    [23, 'верхнє ліве ікло'],
+    [48, 'нижній правий третій моляр'],
+    [73, 'нижнє ліве молочне ікло'],
+    [81, 'нижній правий центральний молочний різець'],
+  ])('%i is the %s in Ukrainian', (tooth, name) => {
+    expect(toothName(tooth, 'uk')).toBe(name);
   });
 });

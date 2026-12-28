@@ -1,3 +1,4 @@
+import { LANGUAGES } from '@toothwallet/domain';
 import { PRODUCT } from '@toothwallet/shared';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +24,14 @@ export function Component() {
       <div className="flex flex-col divide-y divide-border">
         <Setting title={t('auth.account')}>
           <AccountSetting />
+        </Setting>
+        <Setting title={t('settings.language')}>
+          <Choices
+            label={t('settings.language')}
+            value={settings.language}
+            options={LANGUAGES.map((value) => ({ value, label: t(`settings.languages.${value}`) }))}
+            onChange={(language) => updateSettings({ language })}
+          />
         </Setting>
         <Setting title={t('settings.currency')} help={t('settings.currencyHelp')}>
           <div className="max-w-sm">
@@ -58,7 +67,7 @@ export function Component() {
           </Button>
         </Setting>
         <Setting title={t('settings.about')}>
-          <p>{PRODUCT.tagline}</p>
+          <p>{t('app.tagline')}</p>
           <p className="mt-2 text-sm text-muted-foreground">
             {t('settings.version', { version: PRODUCT.version })}
           </p>

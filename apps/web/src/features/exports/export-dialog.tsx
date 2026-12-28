@@ -17,6 +17,7 @@ import { ownerId, useEveryone } from '@/features/family/use-members';
 import { api } from '@/lib/api-client';
 import { today } from '@/lib/format';
 import { saveFile } from '@/lib/save-file';
+import { useSettings } from '@/lib/settings';
 
 export function Component() {
   const { t } = useTranslation();
@@ -35,6 +36,7 @@ function ExportForm({ owner, close }: { owner: string; close: () => void }) {
   const [chosenMember, setChosenMember] = useState(useSearchParams()[0].get('memberId'));
   const memberId = chosenMember ?? owner;
   const { isShared } = useEveryone();
+  const { language } = useSettings();
   const [range, setRange] = useState({ from: '', to: '' });
   const [includes, setIncludes] = useState({ includeExpenses: true, includeNotes: false });
   const [format, setFormat] = useState<ExportFormat>('pdf');
@@ -49,7 +51,7 @@ function ExportForm({ owner, close }: { owner: string; close: () => void }) {
       if (!isEmpty) {
         const file =
           format === 'pdf'
-            ? await api.download(path, { ...query, format, name })
+            ? await api.download(path, { ...query, format, name, language })
             : new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
         saveFile(file, `toothwallet-history-${today()}.${format}`);
       }

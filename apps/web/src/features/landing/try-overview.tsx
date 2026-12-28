@@ -5,7 +5,7 @@ import { NAVIGATION_ITEMS } from '@/components/layout/navigation-items';
 import { Logo } from '@/components/logo';
 import { cn } from '@/lib/utils';
 
-import { COLORS, NAMES, PEOPLE, type Person, totalOf, treatmentsOf, usd } from './demo-data';
+import { COLORS, PEOPLE, type Person, totalOf, treatmentsOf, price } from './demo-data';
 import { Initial, MonthBars, TreatmentRow } from './mock-parts';
 import { Portrait } from './portrait';
 
@@ -18,7 +18,7 @@ const SHOWN_TREATMENTS = 4;
 export function TryOverview() {
   const { t } = useTranslation();
   const [person, setPerson] = useState<Person>();
-  const name = person ? NAMES[person] : t('landing.demo.everyone');
+  const name = person ? t(`landing.demo.people.${person}`) : t('landing.demo.everyone');
 
   return (
     <section aria-label={t('landing.demo.label')} className="mx-auto w-full max-w-5xl">
@@ -60,7 +60,7 @@ export function TryOverview() {
                 {person ? t('landing.demo.totalOf', { name }) : t('landing.demo.familyTotal')}
               </p>
               <p className="text-4xl font-semibold tabular-nums sm:text-[44px]/[52px]">
-                {usd(totalOf(person))}
+                {price(totalOf(person))}
               </p>
             </div>
             <p className="pb-1.5 text-sm text-muted-foreground">{t('landing.demo.example')}</p>
@@ -97,10 +97,10 @@ export function TryOverview() {
                 )}
                 <span className="min-w-0 text-sm">
                   <span className="block truncate font-medium">
-                    {one ? NAMES[one] : t('landing.demo.everyone')}
+                    {one ? t(`landing.demo.people.${one}`) : t('landing.demo.everyone')}
                   </span>{' '}
                   <span className="block text-muted-foreground tabular-nums">
-                    {usd(totalOf(one))}
+                    {price(totalOf(one))}
                   </span>
                 </span>
               </button>

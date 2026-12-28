@@ -1,4 +1,4 @@
-import { isPrimaryTooth, toothName } from '@toothwallet/domain';
+import { isPrimaryTooth } from '@toothwallet/domain';
 import { Check, X } from 'lucide-react';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
 import { useLabels } from '@/hooks/use-labels';
+import { toothName } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import { toothDrawing, VIEW_BOX } from './tooth-shapes';

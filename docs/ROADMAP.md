@@ -124,6 +124,7 @@ Family management needs a user, so the two are built in this order. Each step en
 | 8 | Baby teeth: rules, names, tooth chart, export, MCP (**done**) | None, decided separately |
 | 9 | Family overview (**done**) | Family F |
 | 9a | Public landing page with sign-in (**done**) | Landing prompt |
+| 11 | Ukrainian, with a language switch (**done**; to be read by a native speaker) | none |
 | 10 | [Security review](SECURITY_REVIEW.md) of everything together (**done**) | Auth 5 |
 
 Kubernetes (Auth 6) is not planned. The owner decided against it on 24 December 2026; Docker Compose stays.
@@ -139,7 +140,7 @@ Ideas, not commitments. Each needs its own decision.
 | Data export and import (JSON) | none |
 | Refunds and insurance reimbursements | Decision on net and gross totals |
 | Currency conversion with stored rates | Rate source |
-| Additional languages | none |
+| Languages besides English and Ukrainian | none |
 | Tooth surfaces, US numbering display | none |
 | Remote MCP with OAuth | Authentication |
 | Object storage for files (Cloudflare R2) | Hosting |

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
 
-import { COLORS, NAMES, PEOPLE, totalOf, TREATMENTS, treatmentsOf, usd } from './demo-data';
+import { COLORS, monthName, PEOPLE, totalOf, TREATMENTS, treatmentsOf, price } from './demo-data';
 import { Initial, TreatmentRow } from './mock-parts';
 import { Portrait } from './portrait';
 import { SectionTitle, WIDTH } from './section';
@@ -44,8 +44,8 @@ export function BenefitsSection() {
             {PEOPLE.map((person) => (
               <li key={person} className="flex items-center gap-2">
                 <span className={cn('size-2.5 shrink-0 rounded-full', COLORS[person].strong)} />
-                {NAMES[person]}
-                <span className="ml-auto font-semibold tabular-nums">{usd(totalOf(person))}</span>
+                {t(`landing.demo.people.${person}`)}
+                <span className="ml-auto font-semibold tabular-nums">{price(totalOf(person))}</span>
               </li>
             ))}
           </ul>
@@ -56,9 +56,9 @@ export function BenefitsSection() {
             <ol className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-3">
               {[...treatmentsOf('noah')].reverse().map(({ name, day, month }) => (
                 <li key={name}>
-                  <span className="block font-medium">{name}</span>
+                  <span className="block font-medium">{t(`landing.demo.treatments.${name}`)}</span>
                   <span className="text-xs text-muted-foreground">
-                    {day} {month}
+                    {day} {monthName(month)}
                   </span>
                 </li>
               ))}

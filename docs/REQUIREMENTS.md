@@ -106,6 +106,7 @@ Each requirement has an ID used in the [roadmap](ROADMAP.md) and in test names. 
 | SET-3 | The user can choose a light or dark theme, or follow the device. |
 | SET-4 | Settings gives access to the PDF export and information about Toothwallet. |
 | SET-5 | SET-1 to SET-3 are stored in the browser. They contain no dental data. |
+| SET-6 | The user can choose English or Ukrainian, also before signing in. Like SET-1 to SET-3, it is stored in the browser and changes no records. |
 
 ### Deletion behaviour (DEL)
 

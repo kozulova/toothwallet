@@ -244,7 +244,8 @@ Screens and behavior are defined in [UI_UX_SPEC.md](UI_UX_SPEC.md), components i
 - After any change, all loaded data is fetched again. Records appear in many places, and the data is local and small.
 - Server data lives in TanStack Query, form state in React Hook Form, filters in the URL. There is no global state library. Who is signed in is kept in memory by `lib/session.ts`, see [AUTHENTICATION.md](AUTHENTICATION.md#in-the-web-app). Preferred currency, date format and theme are kept in `localStorage`, with defaults if it is unavailable.
 - The web app never adds or compares money. Totals come from the API.
-- UI text goes through `react-i18next` with one English file from the start. Dates and amounts are formatted with `Intl`.
+- UI text goes through `react-i18next`, in English (`apps/web/src/i18n/en.json`) and Ukrainian (`uk.json`). A test compares the two files. Dates, amounts and names of teeth follow the language through `lib/format.ts`. The PDF has its own texts in `apps/api/src/exports/pdf-text.ts`. The MCP server speaks English, and the agent translates.
+- **Adding a language:** `LANGUAGES` in `packages/domain/src/language.ts`; the compiler and tests then name most of what is missing: the texts of the app and of the PDF, tooth names, and the currency of the example on the landing page.
 - The PWA caches the application shell only. API responses are never cached by the service worker, so dental data does not linger in browser storage. Without the API, the app shows a clear "not connected" state.
 
 ## 8. Errors

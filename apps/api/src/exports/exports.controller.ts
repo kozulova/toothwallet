@@ -29,14 +29,14 @@ export class ExportsController {
   })
   async dentalHistory(
     @Context() context: RequestContext,
-    @Query({ schema: exportQuerySchema }) { format, name, ...query }: ExportQuery,
+    @Query({ schema: exportQuerySchema }) { format, name, language, ...query }: ExportQuery,
     @Res({ passthrough: true }) response: Response,
   ): Promise<DentalHistoryExportDto | StreamableFile> {
     const history = await this.exports.dentalHistory(context, query);
     response.attachment(`toothwallet-history-${localDay(history.exportedAt)}.${format}`);
     if (format === 'json') return history;
 
-    const pdf = await renderDentalHistory(history, { name });
+    const pdf = await renderDentalHistory(history, { name, language });
     return new StreamableFile(pdf, { length: pdf.length });
   }
 }

@@ -3,6 +3,7 @@ export * from './clinic-names.js';
 export * from './errors.js';
 export * from './families.js';
 export * from './files.js';
+export * from './language.js';
 export * from './money.js';
 export * from './records.js';
 export * from './teeth.js';

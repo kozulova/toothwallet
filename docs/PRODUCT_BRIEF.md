@@ -27,7 +27,7 @@ Dental records belong to clinics, not patients. Someone who changes dentist, mov
 | People tracking treatment costs | Accurate totals per currency and period |
 | People maintaining their own dental history | A readable export to keep or show a new dentist |
 
-Initial market: international. Initial language: English, with other languages possible later.
+Initial market: international. Languages: English and Ukrainian.
 
 ## What it does
 

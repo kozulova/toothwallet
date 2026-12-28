@@ -29,7 +29,7 @@ export function Sidebar() {
                 aria-label={t(`sections.${section}.title`)}
                 className={({ isActive }) =>
                   cn(
-                    'flex min-h-10 flex-col items-center justify-center gap-1 rounded-md py-2 text-xs hover:bg-accent lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm',
+                    'flex min-h-10 flex-col items-center justify-center gap-1 rounded-md py-2 text-[11px] hover:bg-accent lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm',
                     (isActive || isInSection(section, pathname)) &&
                       'bg-primary-soft font-semibold text-primary hover:bg-primary-soft',
                   )

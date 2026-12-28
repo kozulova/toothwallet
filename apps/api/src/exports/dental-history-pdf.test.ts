@@ -3,7 +3,7 @@ import { extractText, getDocumentProxy } from 'unpdf';
 import { describe, expect, it } from 'vitest';
 
 import { renderDentalHistory } from './dental-history-pdf.js';
-import { formatAmount } from './pdf-text.js';
+import { pdfText } from './pdf-text.js';
 
 const clinic = {
   id: 'a'.repeat(24),
@@ -102,6 +102,38 @@ describe('renderDentalHistory', () => {
     expect(text).not.toContain('6,700');
   });
 
+  it('prints everything in Ukrainian', async () => {
+    const { text } = await read(await renderDentalHistory(history, { language: 'uk' }));
+
+    for (const part of [
+      'Стоматологічна історія',
+      'Створено 23 груд. 2026',
+      'Від 1 січ. 2026',
+      '1 візит, 1 лікований зуб',
+      'Лікування каналів: Two canals Зуб 16 (верхній правий перший моляр)',
+      'receipt.pdf (Квитанція)',
+      'Разом 1 200,50',
+      'Сторінка 1 з',
+    ]) {
+      expect(text).toContain(part);
+    }
+    // Only what the user typed, currency codes and the product stay in Latin letters.
+    expect(text).not.toMatch(/Visit|Expense|Tooth |Clinic|Amount|Total|Page|Export|Notes|Files/);
+  });
+
+  it('uses the right Ukrainian word for every number', () => {
+    const { count, visits } = pdfText('uk');
+    expect([1, 2, 5, 11, 21, 22, 25].map((number) => count(number, visits))).toEqual([
+      '1 візит',
+      '2 візити',
+      '5 візитів',
+      '11 візитів',
+      '21 візит',
+      '22 візити',
+      '25 візитів',
+    ]);
+  });
+
   it('PDF-3: leaves out expenses and notes that were not requested', async () => {
     const { text } = await read(
       await renderDentalHistory({
@@ -149,7 +181,7 @@ describe('renderDentalHistory', () => {
 
 describe('formatAmount', () => {
   it('groups digits without losing any', () => {
-    expect(['7', '1200.5', '999999999999.999'].map(formatAmount)).toEqual([
+    expect(['7', '1200.5', '999999999999.999'].map(pdfText('en').formatAmount)).toEqual([
       '7',
       '1,200.5',
       '999,999,999,999.999',

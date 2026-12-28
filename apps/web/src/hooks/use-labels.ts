@@ -1,12 +1,7 @@
-import {
-  type AttachmentKind,
-  type ExpenseCategory,
-  toothName,
-  type TreatmentType,
-} from '@toothwallet/domain';
+import { type AttachmentKind, type ExpenseCategory, type TreatmentType } from '@toothwallet/domain';
 import { useTranslation } from 'react-i18next';
 
-import { formatDate } from '@/lib/format';
+import { formatDate, toothName } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 
 /** Texts for stored codes, in the current language and date format. */

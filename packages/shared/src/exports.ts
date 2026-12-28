@@ -1,4 +1,4 @@
-import { MAX_LENGTH } from '@toothwallet/domain';
+import { LANGUAGES, MAX_LENGTH } from '@toothwallet/domain';
 import * as z from 'zod';
 
 import {
@@ -31,6 +31,10 @@ export const exportQuerySchema = z
       .describe(
         'Printed on the PDF instead of the name of the family member. Not stored or logged',
       ),
+    language: z
+      .enum(LANGUAGES)
+      .default('en')
+      .describe('Language of the PDF. The JSON is the same in every language'),
     ...dateRangeFields,
     includeExpenses: booleanParameterSchema.default(true),
     includeNotes: booleanParameterSchema.default(false),

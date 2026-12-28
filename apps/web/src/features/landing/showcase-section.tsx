@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
 
-import { NAMES, PEOPLE, totalOf, TREATMENTS, treatmentsOf, usd } from './demo-data';
+import { monthName, PEOPLE, totalOf, TREATMENTS, treatmentsOf, price } from './demo-data';
 import { Initial, MockCard, MonthBars, Picture, TreatmentRow } from './mock-parts';
 import { Portrait } from './portrait';
 import { SectionTitle, WIDTH } from './section';
@@ -22,7 +22,7 @@ export function ShowcaseSection() {
               <Wallet size={20} className="text-primary" />
               <p className="mt-3 text-muted-foreground">{t('landing.showcase.total')}</p>
               <p className="text-3xl font-semibold tabular-nums md:max-lg:text-2xl">
-                {usd(totalOf())}
+                {price(totalOf())}
               </p>
             </MockCard>
             <MockCard>
@@ -50,12 +50,12 @@ export function ShowcaseSection() {
             <MockCard className="relative md:p-6">
               <div className="flex items-end justify-between gap-4 border-b pb-4">
                 <div>
-                  <p className="text-2xl font-semibold">{NAMES.emma}</p>
+                  <p className="text-2xl font-semibold">{t('landing.demo.people.emma')}</p>
                   <p className="text-muted-foreground">{t('landing.showcase.child')}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-muted-foreground">{t('landing.showcase.total')}</p>
-                  <p className="text-2xl font-semibold tabular-nums">{usd(totalOf('emma'))}</p>
+                  <p className="text-2xl font-semibold tabular-nums">{price(totalOf('emma'))}</p>
                 </div>
               </div>
               <p className="mt-4 font-semibold">{t('landing.showcase.treatmentHistory')}</p>
@@ -77,19 +77,23 @@ export function ShowcaseSection() {
                   <Initial person={person} className="relative mt-4 ring-3 ring-popover" />
                   <MockCard className="min-w-0 flex-1 md:p-4">
                     <div className="flex justify-between gap-3 font-semibold">
-                      <span>{name}</span>
-                      <span className="tabular-nums">{usd(cost)}</span>
+                      <span>{t(`landing.demo.treatments.${name}`)}</span>
+                      <span className="tabular-nums">{price(cost)}</span>
                     </div>
                     <p className="text-muted-foreground">
-                      {NAMES[person]}, {day} {month}
+                      {t(`landing.demo.people.${person}`)}, {day} {monthName(month)}
                     </p>
                     {clinic && (
                       <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
                         <MapPin size={14} className="shrink-0" />
-                        {clinic}
+                        {t(`landing.demo.clinics.${clinic}`)}
                       </p>
                     )}
-                    {note && <p className="mt-2 rounded-md bg-card px-3 py-2">{note}</p>}
+                    {note && (
+                      <p className="mt-2 rounded-md bg-card px-3 py-2">
+                        {t(`landing.demo.notes.${note}`)}
+                      </p>
+                    )}
                   </MockCard>
                 </li>
               ))}
@@ -130,7 +134,9 @@ function Showcase({
         </p>
       </div>
       <Picture
-        label={t(`landing.showcase.${name}.picture`)}
+        label={t(`landing.showcase.${name}.picture`, {
+          total: price(totalOf(name === 'profile' ? 'emma' : undefined)),
+        })}
         className={cn('rounded-[32px] p-4 sm:p-8 lg:p-12', className)}
       >
         <div className="settle mx-auto max-w-lg">{children}</div>

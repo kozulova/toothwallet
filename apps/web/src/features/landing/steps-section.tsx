@@ -2,7 +2,7 @@ import { Check, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { NAMES, TREATMENTS } from './demo-data';
+import { TREATMENTS } from './demo-data';
 import { Initial, MockCard, TreatmentRow } from './mock-parts';
 import { SectionTitle, WIDTH } from './section';
 
@@ -18,7 +18,7 @@ export function StepsSection() {
             <div className="flex w-full items-center gap-3">
               <Initial person="alex" />
               <span className="min-w-0">
-                <span className="block font-medium">{NAMES.alex}</span>
+                <span className="block font-medium">{t('landing.demo.people.alex')}</span>
                 <span className="block text-xs text-muted-foreground">
                   {t('landing.steps.account')}
                 </span>
@@ -34,7 +34,7 @@ export function StepsSection() {
                   className="flex items-center gap-2 rounded-full border py-1 pr-3 pl-1"
                 >
                   <Initial person={person} className="size-7" />
-                  {NAMES[person]}
+                  {t(`landing.demo.people.${person}`)}
                 </span>
               ))}
               <span className="flex items-center gap-1.5 rounded-full border border-dashed border-input px-3 py-1.5 text-muted-foreground">

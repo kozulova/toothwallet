@@ -23,7 +23,13 @@ export class ExportService {
 
   async dentalHistory(
     { familyId }: RequestContext,
-    { memberId, from, to, includeExpenses, includeNotes }: Omit<ExportQuery, 'format' | 'name'>,
+    {
+      memberId,
+      from,
+      to,
+      includeExpenses,
+      includeNotes,
+    }: Omit<ExportQuery, 'format' | 'name' | 'language'>,
   ): Promise<DentalHistoryExportDto> {
     const member = await this.repositories.familyMembers.findById(familyId, memberId);
     if (!member) throw notFound('family member');

@@ -39,6 +39,8 @@ The visit form is a page because it holds treatments, a tooth chart and files. T
 
 **Landing page** (`/`, only while signed out) explains Toothwallet to visitors and is where everyone signs in: Google's own "Continue with Google" button is in the navigation, at the top and at the end. Everyone who is not signed in lands there, and returns to the page they asked for. After signing in, `/` is the Overview. There is no registration. Its parts, in order: a small overview to try with an example family, features, how it works, three views of the app, for families, expenses, use cases, privacy, FAQ, and a last call to sign in. All example numbers are added up from one list, `features/landing/demo-data.ts`. The privacy section says only what Toothwallet really does.
 
+**Language.** English or Ukrainian. The first time, the browser's language decides, and Ukrainian readers start with hryvnias as preferred currency. It is changed in Settings, and before signing in at the top or bottom of the landing page. Records stay as they were typed.
+
 **Privacy, Terms and Contact** (`/privacy`, `/terms`, `/contact`) need no sign-in. They say that their text is not written yet. The account is a section of Settings; the owner's own profile is in Family.
 
 ## 2. Layout
@@ -453,6 +455,7 @@ Empty: "Add the clinics you visit to link them to visits and expenses." with "Ad
 |---|---|---|
 | Account | Name, email address, "Sign out" without a question | |
 | Preferred display currency | Searchable select | USD |
+| Language | English, Ukrainian | The language of the browser |
 | Date format | Radio group with examples | 21 Dec 2026 |
 | Theme | Light, dark, device setting | Device setting |
 | Export dental history | Button, opens the export dialog | |

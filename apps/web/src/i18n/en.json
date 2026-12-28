@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Toothwallet"
+    "name": "Toothwallet",
+    "tagline": "Your dental history. Your expenses. Your control."
   },
   "layout": {
     "mainNavigation": "Main navigation",
@@ -479,6 +480,11 @@
     "archivedNote": "{{name}} is archived, so nothing new can be added. You can restore this person in Family."
   },
   "settings": {
+    "language": "Language",
+    "languages": {
+      "uk": "Українська",
+      "en": "English"
+    },
     "currency": "Preferred display currency",
     "currencyHelp": "Shown first and used for new expenses. Your saved expenses keep their own currency. Nothing is converted.",
     "dateFormat": "Date format",
@@ -542,7 +548,31 @@
       "choose": "Family member",
       "overTime": "Spending over time",
       "recent": "Recent treatments",
-      "chart": "Bar chart of example spending per month: {{name}}"
+      "chart": "Bar chart of example spending per month: {{name}}",
+      "people": {
+        "alex": "Alex",
+        "sarah": "Sarah",
+        "emma": "Emma",
+        "noah": "Noah"
+      },
+      "treatments": {
+        "dentalCleaning": "Dental cleaning",
+        "filling": "Filling",
+        "xray": "X-ray",
+        "checkup": "Check-up",
+        "rootCanal": "Root canal",
+        "cleaning": "Cleaning",
+        "crown": "Crown"
+      },
+      "clinics": {
+        "adults": "Riverside Dental",
+        "children": "Little Smiles"
+      },
+      "notes": {
+        "filling": "Upper left. Receipt is attached.",
+        "checkup": "First visit without tears!",
+        "crown": "Second visit, two weeks after the first."
+      }
     },
     "benefits": {
       "title": "Everything about your family’s dental expenses in one place.",
@@ -591,12 +621,12 @@
       "dashboard": {
         "title": "See the whole family at a glance",
         "text": "The overview adds up what everyone has spent, shows how it changes from month to month, and lists the latest treatments.",
-        "picture": "Example of the family overview: $1,240 spent in total, 4 family members, spending per month and the latest treatments."
+        "picture": "Example of the family overview: {{total}} spent in total, 4 family members, spending per month and the latest treatments."
       },
       "profile": {
         "title": "Give everyone their own page",
         "text": "Open Emma’s profile to see every treatment she has had and what it cost, without anyone else’s records in between.",
-        "picture": "Example of a profile: Emma, $210 spent in total, with her X-ray, check-up and filling."
+        "picture": "Example of a profile: Emma, {{total}} spent in total, with her X-ray, check-up and filling."
       },
       "history": {
         "title": "Look up any treatment, years later",
@@ -637,7 +667,7 @@
       "text": "See what a year of dental care adds up to, who it was for, and which months were expensive.",
       "byPerson": "By family member",
       "recent": "Recent dental costs",
-      "picture": "Example expenses: $1,240 in total. Alex $520, Sarah $380, Emma $210, Noah $130. With a chart per month and the latest costs."
+      "picture": "Example expenses: {{total}} in total. {{people}}. With a chart per month and the latest costs."
     },
     "useCases": {
       "title": "Made for real family life.",

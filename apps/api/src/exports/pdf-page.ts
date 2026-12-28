@@ -48,12 +48,12 @@ export class PdfPage {
   readonly width: number;
   private readonly document: PDFKit.PDFDocument;
 
-  constructor(title: string) {
+  constructor(title: string, language: string) {
     this.document = new PDFDocument({
       size: 'A4',
       margins: { top: MARGIN, left: MARGIN, right: MARGIN, bottom: MARGIN + FOOTER_HEIGHT },
       bufferPages: true,
-      lang: 'en',
+      lang: language,
       displayTitle: true,
       font: REGULAR,
       info: { Title: title, Creator: 'Toothwallet', Producer: 'Toothwallet' },
