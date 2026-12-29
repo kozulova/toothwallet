@@ -134,4 +134,4 @@ packages/domain  packages/shared  packages/application  packages/database  packa
 
 `pnpm test:e2e` is added in a later phase.
 
-Before finishing a task, run `pnpm check`. GitHub Actions runs only `pnpm lint`, so types, tests and builds are checked nowhere else.
+Before finishing a task, run `pnpm check`. GitHub Actions runs `pnpm lint` and `pnpm test`, but not the type check of the tests and the web app, nor the web build.

@@ -10,7 +10,7 @@ This is a learning project, not a production-ready medical records platform.
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Implemented and tested** | Signing in, family members, visits, expenses, clinics, teeth, files, overview, settings, export as PDF or JSON, MCP server, backup and restore |
 | **Requires configuration** | Connecting an AI application, see [MCP server](#mcp-server).                                                                                   |
-| **Not tested**             | Any real AI application, Safari, Firefox, the lint workflow on GitHub                                                                          |
+| **Not tested**             | Any real AI application, Safari, Firefox, the test workflow on GitHub                                                                          |
 | **Not implemented**        | Hosting, installation as an app (PWA)                                                                                                          |
 
 More: [quality report](docs/QUALITY_REPORT.md), [security review](docs/SECURITY_REVIEW.md), [roadmap](docs/ROADMAP.md), [deployment](docs/DEPLOYMENT.md).

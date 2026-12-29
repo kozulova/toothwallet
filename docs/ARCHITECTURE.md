@@ -44,7 +44,7 @@ toothwallet/
 │   ├── database/            MongoDB connection, Mongoose schemas, repositories
 │   └── config/              Environment loading and validation
 ├── docs/
-├── .github/                 Lint workflow
+├── .github/                 Lint and test workflows
 ├── docker-compose.yml       MongoDB as a single-node replica set
 ├── CLAUDE.md
 └── package.json
@@ -469,7 +469,7 @@ It happens during sign-in, in the same transaction as the user: user, family and
 - `backup.json` is written last. Without it, a backup is incomplete and is refused.
 - Restoring checks the backup first, then replaces the records in one transaction. If it fails, the old records stay.
 
-**CI.** `.github/workflows/lint.yml` runs `pnpm lint`. Everything else is checked locally with `pnpm check`. See [DEPLOYMENT.md](DEPLOYMENT.md#3-ci).
+**CI.** `.github/workflows/lint.yml` runs `pnpm lint`, and `test.yml` runs `pnpm test`. Everything else is checked locally with `pnpm check`. See [DEPLOYMENT.md](DEPLOYMENT.md#3-ci).
 
 **Hosting.** Not implemented. The intended form keeps the modular monolith: static web app, one API process, MongoDB Atlas, and object storage behind the existing `FileStorage` port. The MCP server stays local.
 

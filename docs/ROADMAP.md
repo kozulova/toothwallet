@@ -1,6 +1,6 @@
 # Toothwallet: Roadmap
 
-Development goes in vertical slices: each phase ends with something usable and tested. No dates are given. **Done so far:** phases 0 to 6 with the voice workflow, except the checks with a real AI application (phases 1, 5 and 6), which need the user's own app. The whole application was then reviewed, see [QUALITY_REPORT.md](QUALITY_REPORT.md). Of phase 7, the lint workflow, backup and restore are done; the PWA and end-to-end tests are not. Requirement IDs refer to [REQUIREMENTS.md](REQUIREMENTS.md).
+Development goes in vertical slices: each phase ends with something usable and tested. No dates are given. **Done so far:** phases 0 to 6 with the voice workflow, except the checks with a real AI application (phases 1, 5 and 6), which need the user's own app. The whole application was then reviewed, see [QUALITY_REPORT.md](QUALITY_REPORT.md). Of phase 7, the lint and test workflows, backup and restore are done; the PWA and end-to-end tests are not. Requirement IDs refer to [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ```mermaid
 flowchart LR
@@ -95,7 +95,7 @@ The MCP check comes this early because sharing services between two applications
 
 ## Phase 7: Release
 
-- GitHub Actions: lint only (**done**, not run on GitHub yet). Types, tests and builds are checked locally with `pnpm check`
+- GitHub Actions: lint and tests (**done**). Types and the web build are checked locally with `pnpm check`
 - `pnpm backup` and `pnpm restore`, tested by restoring into a new database (**done**)
 - Evaluation of hosting, see [DEPLOYMENT.md](DEPLOYMENT.md) (**done**; no deployment)
 - PWA manifest, icons, app shell caching, "not connected" state

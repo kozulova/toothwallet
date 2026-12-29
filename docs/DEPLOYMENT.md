@@ -7,7 +7,7 @@
 | | Part |
 |---|---|
 | **Implemented and tested** | Local setup with Docker Compose; replica set; sample data; backup and restore |
-| **Implemented, not yet run on GitHub** | The lint workflow |
+| **Implemented, not yet confirmed on GitHub** | The lint and test workflows |
 | **Evaluated only** | Vercel, Render, Railway, MongoDB Atlas, Cloudflare R2 (section 4) |
 | **Not implemented** | File storage in R2, a hosted configuration, any deployment (section 5) |
 
@@ -27,7 +27,7 @@ The steps are in the [README](../README.md#setup). What happens:
 
 ## 3. CI
 
-`.github/workflows/lint.yml` runs `pnpm lint` for every push to `main` and every pull request: ESLint, the rules for package boundaries, and formatting. It needs no secrets.
+`.github/workflows/lint.yml` runs `pnpm lint` for every push to `main` and every pull request: ESLint, the rules for package boundaries, and formatting. `.github/workflows/test.yml` runs `pnpm test` on the same occasions. The tests start their own temporary MongoDB, whose program is downloaded once and then cached. Neither workflow needs secrets.
 
 It does **not** run the tests, the full type check or the builds. Run `pnpm check` on your computer before you push.
 
