@@ -24,7 +24,7 @@ const HEADERS = {
  */
 function contentSecurityPolicy(): string {
   const page = readFileSync(new URL('index.html', import.meta.url), 'utf8');
-  const themeScript = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? '';
+  const themeScript = /<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i.exec(page)?.[1] ?? '';
   const themeHash = createHash('sha256').update(themeScript).digest('base64');
   const google = 'https://accounts.google.com/gsi/';
 
